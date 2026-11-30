@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · Shared Streak{% endblock %}
+{% block content %}
+<div class="heading-row">
+  <div>
+    <p class="eyebrow">Hi, {{ username }}</p>
+    <h1>Your shared goals</h1>
+  </div>
+  <a class="button" href="{{ url_for('partnerships.new_goal') }}">New goal</a>
+</div>
+
+{% if not partnerships %}
+<section class="card">
+  <p>No goals yet. Create one and send your friend the invite link.</p>
+</section>
+{% endif %}
+
+{% for p in partnerships %}
+<section class="card goal-card">
+  <h2>{{ p.goal }}</h2>
+  {% if p.status == 'pending' %}
+    <p>Waiting for your partner to join. You can check in today.</p>
+    <div class="copy-row">
+      <input id="invite-{{ p.id }}" readonly value="{{ url_for('partnerships.invite', token=p.invite_token, _external=true) }}" aria-label="Invite link">
+      <button class="button secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('invite-{{ p.id }}').value)">Copy invite</button>
+    </div>
+  {% else %}
+    <p>With <strong>{{ p.partner_name }}</strong></p>
+    <div class="stats">
+      <p><strong>{{ p.current_streak }}</strong><span>Current streak</span></p>
+      <p><strong>{{ p.best_streak }}</strong><span>Best streak</span></p>
+    </div>
+    <p>You: {{ 'checked in' if p.my_checked else 'not yet' }} · {{ p.partner_name }}: {{ 'checked in' if p.partner_checked else 'not yet' }}</p>
+  {% endif %}
+
+  {% if p.nudge_from %}
+    <p class="notice">{{ p.nudge_from }} nudged you to check in today.</p>
+  {% endif %}
+  {% if p.broken %}
+    <p class="notice error">Your shared streak broke after a missed day. You can start a new one today; your best streak stays recorded.</p>
+  {% endif %}
+
+  <div class="actions">
+    {% if p.status != 'ended' and not p.my_checked %}
+    <form method="post" action="{{ url_for('partnerships.check_in', partnership_id=p.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="button" type="submit">{{ 'Restart with check-in' if p.broken else 'Check in today' }}</button>
+    </form>
+    {% elif p.my_checked %}
+      <p class="checked-label">Your check-in is saved ✓</p>
+    {% endif %}
+    {% if p.status == 'active' and not p.partner_checked and not p.nudge_sent %}
+    <form method="post" action="{{ url_for('partnerships.nudge', partnership_id=p.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="button secondary" type="submit">Nudge {{ p.partner_name }}</button>
+    </form>
+    {% endif %}
+  </div>
+</section>
+{% endfor %}
+{% endblock %}

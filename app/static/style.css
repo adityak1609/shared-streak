@@ -1,0 +1,56 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  color: #17233b;
+  background: #f5f7fb;
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; }
+
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem;
+  background: #fff;
+  border-bottom: 1px solid #dce2eb;
+}
+
+.brand { font-weight: 750; text-decoration: none; color: #174c9c; }
+.container { width: min(100% - 2rem, 40rem); margin: 2rem auto; }
+.card { padding: 1.5rem; background: #fff; border-radius: 1rem; box-shadow: 0 2px 12px #17233b12; }
+h1 { margin-top: 0; font-size: 1.8rem; }
+p { line-height: 1.5; }
+form { display: grid; gap: .7rem; }
+label { font-weight: 650; }
+input { width: 100%; padding: .8rem; font: inherit; border: 1px solid #aab6c8; border-radius: .5rem; }
+button, .button { font: inherit; cursor: pointer; }
+.button { display: inline-block; padding: .8rem 1rem; border: 0; border-radius: .5rem; background: #174c9c; color: #fff; text-align: center; text-decoration: none; font-weight: 650; }
+.button.secondary { background: #e8effa; color: #174c9c; }
+.actions { display: flex; flex-wrap: wrap; gap: .7rem; }
+.text-button { border: 0; background: transparent; color: #174c9c; text-decoration: underline; }
+.notice { padding: .8rem; border-radius: .5rem; background: #e8effa; }
+.notice.error { background: #ffe8e8; color: #7a2424; }
+.notice.success { background: #e3f4e9; color: #235b35; }
+.heading-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+.heading-row h1 { margin-bottom: 0; }
+.eyebrow { color: #66738a; font-size: .9rem; margin-bottom: .25rem; }
+.goal-card { margin-bottom: 1rem; }
+.goal-card h2 { margin-top: 0; }
+.copy-row { display: flex; gap: .5rem; margin: 1rem 0; }
+.copy-row input { min-width: 0; }
+.copy-row .button { white-space: nowrap; }
+.stats { display: flex; gap: 2rem; }
+.stats p { margin: .4rem 0; }
+.stats strong { display: block; font-size: 1.8rem; }
+.stats span { color: #66738a; font-size: .85rem; }
+.checked-label { color: #235b35; font-weight: 650; }
+small { font-weight: 400; color: #66738a; }
+
+@media (max-width: 36rem) {
+  .heading-row { align-items: flex-start; }
+  .heading-row .button { white-space: nowrap; }
+  .copy-row { flex-wrap: wrap; }
+}

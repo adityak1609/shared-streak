@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Shared Streak{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Show up together, every day.</h1>
+  <p>Choose one goal with a friend. Your shared streak grows when both of you check in.</p>
+  <div class="actions">
+    <a class="button" href="{{ url_for('auth.signup') }}">Create an account</a>
+    <a class="button secondary" href="{{ url_for('auth.login') }}">Log in</a>
+  </div>
+</section>
+{% endblock %}

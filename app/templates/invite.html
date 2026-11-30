@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Join a goal · Shared Streak{% endblock %}
+{% block content %}
+<section class="card">
+  <p class="eyebrow">Shared goal from {{ partnership.creator_name }}</p>
+  <h1>{{ partnership.goal }}</h1>
+  {% if partnership.status != 'pending' %}
+    <p>This invite has already been accepted.</p>
+    <a class="button secondary" href="{{ url_for('dashboard') }}">Go to dashboard</a>
+  {% elif session.get('user_id') == partnership.creator_id %}
+    <p>Your invite is ready. Send this link to one friend:</p>
+    <div class="copy-row">
+      <input id="invite-link" readonly value="{{ url_for('partnerships.invite', token=token, _external=true) }}" aria-label="Invite link">
+      <button class="button" type="button" onclick="navigator.clipboard.writeText(document.getElementById('invite-link').value)">Copy</button>
+    </div>
+    <a href="{{ url_for('dashboard') }}">Back to dashboard</a>
+  {% elif session.get('user_id') %}
+    <form action="{{ url_for('partnerships.accept_invite', token=token) }}" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="button" type="submit">Join this goal</button>
+    </form>
+  {% else %}
+    <p>Create an account or log in to join this goal.</p>
+    <div class="actions">
+      <a class="button" href="{{ url_for('auth.signup', next=request.path) }}">Sign up</a>
+      <a class="button secondary" href="{{ url_for('auth.login', next=request.path) }}">Log in</a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

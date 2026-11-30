@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}New goal · Shared Streak{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Start a shared goal</h1>
+  <p>You can check in while you wait for your friend to join. The shared streak starts when both check in on the same day.</p>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="goal">What will you do each day?</label>
+    <input id="goal" name="goal" required maxlength="160" value="{{ request.form.get('goal', '') }}" placeholder="Practice SQL for 20 minutes">
+    <label for="ref">Source tag <small>(optional)</small></label>
+    <input id="ref" name="ref" maxlength="64" value="{{ request.form.get('ref', '') }}" placeholder="college_whatsapp">
+    <button class="button" type="submit">Create goal</button>
+  </form>
+</section>
+{% endblock %}
