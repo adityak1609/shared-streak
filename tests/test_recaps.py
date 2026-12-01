@@ -162,6 +162,10 @@ def test_signup_attribution_requires_visited_live_shared_card(env):
     ref = f"recap_{pid}"
     assert validated_recap_source(db, ref, None) is None
     visitor = app.test_client()
+    assert visitor.head(f"/recap/{card['token']}?ref={ref}").status_code == 200
+    with visitor.session_transaction() as session:
+        assert "recap_source" not in session
+    assert db.execute("SELECT 1 FROM events WHERE event_type = 'recap_opened'").fetchone() is None
     public = visitor.get(f"/recap/{card['token']}?ref={ref}")
     assert public.status_code == 200 and f"ref={ref}".encode() in public.data
     with visitor.session_transaction() as session:

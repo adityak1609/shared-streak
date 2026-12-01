@@ -11,7 +11,8 @@ py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 docker compose up -d db
-$env:DATABASE_URL = 'postgresql://streak:streak@localhost:15432/streak'
+$localDb = (docker compose config --format json | ConvertFrom-Json).services.db.environment
+$env:DATABASE_URL = 'host=127.0.0.1 port=15432 dbname={0} user={1} password={2}' -f $localDb.POSTGRES_DB, $localDb.POSTGRES_USER, $localDb.POSTGRES_PASSWORD
 $env:SECRET_KEY = 'replace-this-with-a-long-random-secret'
 $env:SESSION_COOKIE_SECURE = 'false'
 $env:PUBLIC_BASE_URL = 'http://127.0.0.1:5000'
@@ -19,7 +20,7 @@ python scripts/migrate.py
 flask --app app run --debug
 ```
 
-Open <http://127.0.0.1:5000>. Generate a real secret with `python -c "import secrets; print(secrets.token_hex(32))"` and keep it out of Git. `SESSION_COOKIE_SECURE=false` is only for local HTTP; leave it unset behind HTTPS in production.
+Open <http://127.0.0.1:5000>. Use `127.0.0.1` for the local Docker database so it connects directly to the IPv4 loopback port. Generate a real secret with `python -c "import secrets; print(secrets.token_hex(32))"` and keep it out of Git. Use `SESSION_COOKIE_SECURE=false` for local HTTP only. Leave it unset behind HTTPS in production.
 
 ## Try v2
 

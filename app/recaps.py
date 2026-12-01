@@ -256,9 +256,11 @@ def public(token):
         card = _public_card(db, token)
         if card["shared"]:
             ref = f"recap_{card['partnership_id']}"
-            session["recap_source"] = {"token": token, "ref": ref}
-            record_event(db, "recap_opened", user_id=session.get("user_id"),
-                         partnership_id=card["partnership_id"], payload={"recap_id": card["id"], "ref": ref})
+            if request.method == "GET":
+                session["recap_source"] = {"token": token, "ref": ref}
+                record_event(db, "recap_opened", user_id=session.get("user_id"),
+                             partnership_id=card["partnership_id"],
+                             payload={"recap_id": card["id"], "ref": ref})
             return render_template("recaps/public.html", card=card, share_url=_share_url(card), recap_ref=ref)
     abort(404)
 

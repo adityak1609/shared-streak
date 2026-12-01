@@ -21,13 +21,20 @@
 <div class="goals-grid">
 {% for p in partnerships %}
 <article class="goal-card state-{{ p.state }}">
-  <div class="card-top"><span class="goal-category">{{ icon('users') }} {{ 'Solo for now' if p.status == 'pending' else 'Together with ' ~ p.partner_name }}</span><span class="state-badge {{ p.state }}">{{ p.state_label }}</span></div>
+  <div class="card-top"><span class="goal-category">{{ icon('users') }} {% if p.status == 'pending' %}Solo for now{% elif p.status == 'ended' %}With {{ p.partner_name }}{% else %}Together with {{ p.partner_name }}{% endif %}</span><span class="state-badge {{ p.state }}">{{ p.state_label }}</span></div>
   <h2>{{ p.goal }}</h2>
-  {% if p.status != 'pending' %}<div class="streak-stats"><div class="current-streak">{{ icon('flame') }}<strong>{{ p.current_streak }}</strong><span>day shared streak</span></div><div class="best-streak"><strong>{{ p.best_streak }}</strong><span>best streak<br>for this goal</span></div></div>{% endif %}
+  {% if p.status != 'pending' %}
+    <div class="streak-stats">
+      {% if p.status == 'active' %}<div class="current-streak">{{ icon('flame') }}<strong>{{ p.current_streak }}</strong><span>day shared streak</span></div>{% endif %}
+      <div class="best-streak"><strong>{{ p.best_streak }}</strong><span>best streak<br>for this goal</span></div>
+    </div>
+  {% endif %}
+  {% if p.status != 'ended' %}
   <div class="member-checks">
     <div class="member-row"><span class="avatar">{{ username[:1]|upper }}</span><span class="member-name">You</span><span class="check-label {{ 'is-done' if p.my_checked else '' }}">{{ icon('check') if p.my_checked else '' }}{{ 'Checked in' if p.my_checked else 'Not yet today' }}</span></div>
     {% if p.partner_name %}<div class="member-row"><span class="avatar avatar-peach">{{ p.partner_name[:1]|upper }}</span><span class="member-name">{{ p.partner_name }}</span><span class="check-label {{ 'is-done' if p.partner_checked else '' }}">{{ icon('check') if p.partner_checked else '' }}{{ 'Checked in' if p.partner_checked else 'Not yet today' }}</span></div>{% endif %}
   </div>
+  {% endif %}
   {% if p.status == 'pending' %}<div class="invite-box"><p>{{ icon('link') }} Better with your person.</p><span>Share this private invite with one friend.</span>{{ copy_link('invite-' ~ p.id, invite_url(p.invite_token)) }}</div>{% endif %}
   {% if p.status == 'active' and p.nudge_from and not p.my_checked %}
     <p class="nudge-message">{{ icon('bell') }} <span><strong>{{ p.nudge_from }} nudged you.</strong>
@@ -62,14 +69,16 @@
       {% endif %}
     </div>
   {% endif %}
+  {% if p.status != 'ended' %}
   <div class="card-actions">
-    {% if p.status != 'ended' and not p.my_checked %}<form method="post" action="{{ url_for('partnerships.restart' if p.broken else 'partnerships.check_in', partnership_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button" type="submit">{{ icon('check') }} {{ 'Restart today' if p.broken else 'Check in today' }}</button></form>
-    {% elif p.my_checked %}<div class="saved-check">{{ icon('check') }} You're done for today</div>{% endif %}
+    {% if not p.my_checked %}<form method="post" action="{{ url_for('partnerships.restart' if p.broken else 'partnerships.check_in', partnership_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button" type="submit">{{ icon('check') }} {{ 'Restart today' if p.broken else 'Check in today' }}</button></form>
+    {% else %}<div class="saved-check">{{ icon('check') }} You're done for today</div>{% endif %}
     {% if p.status == 'active' and not p.partner_checked %}
       {% if p.nudge_sent %}<span class="nudge-sent">{{ icon('bell') }} Nudge sent</span>
       {% else %}<form method="post" action="{{ url_for('partnerships.nudge', partnership_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-secondary" type="submit">{{ icon('bell') }} Send a nudge</button></form>{% endif %}
     {% endif %}
   </div>
+  {% endif %}
 </article>
 {% endfor %}
 </div>

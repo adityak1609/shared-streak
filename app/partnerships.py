@@ -61,6 +61,8 @@ def invite(token):
     ).fetchone()
     if not partnership:
         abort(404)
+    if request.method == "HEAD":
+        return render_template("invite.html", partnership=partnership, token=token)
     requested_ref = request.args.get("ref", "").strip().lower()
     previous_source = session.get("invite_source")
     if SOURCE_TAG.fullmatch(requested_ref) and not requested_ref.startswith("recap_"):

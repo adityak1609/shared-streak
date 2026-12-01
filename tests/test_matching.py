@@ -196,6 +196,11 @@ def test_member_can_leave_once_within_48_hours_and_no_debt(match_db):
     assert db.execute("SELECT 1 FROM ledger").fetchone() is None
     events = db.execute("SELECT user_id FROM events WHERE event_type = 'match_left'").fetchall()
     assert events == [{"user_id": partner_id}]
+    page = client.get("/dashboard")
+    assert b"This goal has ended" in page.data
+    assert b"Not yet today" not in page.data
+    assert b"day shared streak" not in page.data
+    assert b"best streak" in page.data
 
     match = create_match(db, creator_id, partner_id, age_hours=48)
     path = f"/partnerships/{match['id']}/leave"

@@ -104,21 +104,25 @@ def edit_forfeit(partnership_id):
 @login_required
 def ledger_history(partnership_id):
     db = get_db()
-    partnership = db.execute(
-        "SELECT id, goal, forfeit_text FROM partnerships "
-        "WHERE id = %s AND %s IN (creator_id, partner_id)",
-        (partnership_id, session["user_id"]),
-    ).fetchone()
-    if not partnership:
-        abort(404)
-    entries = db.execute(
-        "SELECT l.id, l.broken_on, l.forfeit_text, l.owed_to, l.settled_at, "
-        "debtor.username AS debtor, creditor.username AS creditor "
-        "FROM ledger l JOIN users debtor ON debtor.id = l.owed_by "
-        "JOIN users creditor ON creditor.id = l.owed_to "
-        "WHERE l.partnership_id = %s ORDER BY l.broken_on DESC, l.id DESC",
-        (partnership_id,),
-    ).fetchall()
+    with db.transaction():
+        partnership = db.execute(
+            "SELECT id, goal, status, activated_at, creator_id, partner_id, forfeit_text "
+            "FROM partnerships WHERE id = %s AND %s IN (creator_id, partner_id) FOR UPDATE",
+            (partnership_id, session["user_id"]),
+        ).fetchone()
+        if not partnership:
+            abort(404)
+        if request.method == "GET" and partnership["status"] == "active" and partnership["forfeit_text"]:
+            action_time = db.execute("SELECT clock_timestamp() AS at").fetchone()["at"]
+            reconcile_breaks(db, partnership, action_time)
+        entries = db.execute(
+            "SELECT l.id, l.broken_on, l.forfeit_text, l.owed_to, l.settled_at, "
+            "debtor.username AS debtor, creditor.username AS creditor "
+            "FROM ledger l JOIN users debtor ON debtor.id = l.owed_by "
+            "JOIN users creditor ON creditor.id = l.owed_to "
+            "WHERE l.partnership_id = %s ORDER BY l.broken_on DESC, l.id DESC",
+            (partnership_id,),
+        ).fetchall()
     return render_template("ledger.html", partnership=partnership, entries=entries)
 
 

@@ -134,6 +134,7 @@ progress::-moz-progress-bar { background: var(--lime); }
 .current-streak span { font-size: 11px; color: var(--muted); max-width: 52px; line-height: 1.4; }
 .best-streak { display: flex; align-items: center; gap: 9px; padding-left: 18px; border-left: 1px solid var(--line); }
 .best-streak strong { font-size: 23px; font-weight: 600; }
+.best-streak:only-child { padding-left: 0; border-left: 0; }
 .best-streak span { color: #7b8775; font-size: 10px; line-height: 1.5; }
 .member-checks { background: #f8f9f5; border: 1px solid #edf0e8; border-radius: 10px; padding: 0 13px; }
 .member-row { display: flex; align-items: center; gap: 9px; padding: 12px 0; min-width: 0; }

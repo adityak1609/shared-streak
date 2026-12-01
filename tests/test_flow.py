@@ -194,6 +194,9 @@ class FlowTests(unittest.TestCase):
     def test_signup_invite_attribution_and_events(self):
         self.signup(self.a, "owner")
         path, token = self.new_goal(self.a, "default-source")
+        self.assertEqual(self.b.head(path, query_string={"ref": "link-preview"}).status_code, 200)
+        with self.b.session_transaction() as browser_session:
+            self.assertNotIn("invite_source", browser_session)
         self.b.get(path, query_string={"ref": "whatsapp-group"})
         self.signup(self.b, "guest", path)
         self.assertEqual(self.accept(self.b, path).status_code, 302)
@@ -514,6 +517,33 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(self.db.execute(
             "SELECT count(*) AS total FROM events WHERE partnership_id = %s "
             "AND event_type = 'ledger_settled'", (partnership_id,),
+        ).fetchone()["total"], 1)
+
+    def test_bookmarked_ledger_finalizes_a_due_debt_without_dashboard_visit(self):
+        self.signup(self.a, "owner")
+        self.signup(self.b, "guest")
+        self.signup(self.c, "other")
+        path, token = self.new_goal(self.a, forfeit_text="One chai")
+        self.accept(self.b, path, agree=True)
+        partnership_id = self.partnership_id(token)
+        users = self.seed_pair_days(partnership_id, [-5, -4, -3])
+        self.seed_single_day(partnership_id, users["creator_id"], -2)
+
+        ledger = f"/partnerships/{partnership_id}/ledger"
+        self.assertEqual(self.c.get(ledger).status_code, 404)
+        self.assertIsNone(self.db.execute(
+            "SELECT id FROM ledger WHERE partnership_id = %s", (partnership_id,),
+        ).fetchone())
+        creditor = self.a.get(ledger)
+        self.assertIn(b"Mark settled", creditor.data)
+        self.assertNotIn(b"Mark settled", self.b.get(ledger).data)
+        self.a.get("/dashboard")
+        self.assertEqual(self.db.execute(
+            "SELECT count(*) AS total FROM ledger WHERE partnership_id = %s", (partnership_id,),
+        ).fetchone()["total"], 1)
+        self.assertEqual(self.db.execute(
+            "SELECT count(*) AS total FROM events WHERE partnership_id = %s "
+            "AND event_type = 'streak_broken'", (partnership_id,),
         ).fetchone()["total"], 1)
 
     def test_provisional_day_has_no_final_break_yet(self):
