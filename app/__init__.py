@@ -4,10 +4,12 @@ import hmac
 import os
 import secrets
 from datetime import timedelta
+from urllib.parse import urlsplit
 
 from flask import Flask, abort, redirect, render_template, request, session, url_for
+from psycopg import Error as DatabaseError
 
-from .db import close_db
+from .db import close_db, get_db
 
 
 def create_app(test_config=None):
@@ -20,6 +22,7 @@ def create_app(test_config=None):
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         PERMANENT_SESSION_LIFETIME=timedelta(days=7),
+        PUBLIC_BASE_URL=os.environ.get("PUBLIC_BASE_URL", "").rstrip("/"),
     )
     if test_config:
         app.config.update(test_config)
@@ -27,6 +30,14 @@ def create_app(test_config=None):
         raise RuntimeError("Set SECRET_KEY before starting the app")
     if not app.config["DATABASE_URL"]:
         raise RuntimeError("Set DATABASE_URL before starting the app")
+    public_url = app.config["PUBLIC_BASE_URL"]
+    if public_url:
+        parsed = urlsplit(public_url)
+        if (parsed.scheme not in {"http", "https"} or not parsed.netloc
+                or parsed.path or parsed.query or parsed.fragment):
+            raise RuntimeError("PUBLIC_BASE_URL must be an origin such as https://example.com")
+        if app.config["SESSION_COOKIE_SECURE"] and parsed.scheme != "https":
+            raise RuntimeError("PUBLIC_BASE_URL must use HTTPS when secure cookies are enabled")
 
     app.teardown_appcontext(close_db)
 
@@ -34,7 +45,12 @@ def create_app(test_config=None):
     def csrf_context():
         if "csrf_token" not in session:
             session["csrf_token"] = secrets.token_urlsafe(32)
-        return {"csrf_token": session["csrf_token"]}
+
+        def invite_url(token):
+            origin = app.config["PUBLIC_BASE_URL"] or request.url_root.rstrip("/")
+            return origin + url_for("partnerships.invite", token=token)
+
+        return {"csrf_token": session["csrf_token"], "invite_url": invite_url}
 
     @app.before_request
     def check_csrf():
@@ -46,9 +62,25 @@ def create_app(test_config=None):
 
     @app.after_request
     def browser_headers(response):
-        response.headers["Referrer-Policy"] = "same-origin"
+        response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        if request.endpoint != "static":
+            response.headers["Cache-Control"] = "no-store"
         return response
+
+    @app.errorhandler(400)
+    @app.errorhandler(403)
+    @app.errorhandler(404)
+    @app.errorhandler(409)
+    def user_error(error):
+        return render_template("error.html", code=error.code, message=error.description), error.code
+
+    @app.errorhandler(500)
+    def server_error(_error):
+        return render_template(
+            "error.html", code=500, message="Something went wrong. Please try again."
+        ), 500
 
     from .auth import bp as auth_bp
     from .partnerships import bp as partnerships_bp
@@ -68,13 +100,22 @@ def create_app(test_config=None):
             return redirect(url_for("auth.login"))
         from .partnerships import dashboard_data
 
+        data = dashboard_data(session["user_id"])
         return render_template(
             "dashboard.html", username=session["username"],
-            partnerships=dashboard_data(session["user_id"]),
+            **data,
         )
 
     @app.get("/health")
     def health():
+        try:
+            version = get_db().execute(
+                "SELECT max(version) AS version FROM schema_migrations"
+            ).fetchone()["version"]
+        except DatabaseError:
+            return {"status": "database unavailable"}, 503
+        if version is None or version < 3:
+            return {"status": "migration required"}, 503
         return {"status": "ok"}
 
     return app

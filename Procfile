@@ -1,1 +1,1 @@
-web: gunicorn 'app:create_app()'
+web: sh -c 'python scripts/migrate.py && exec gunicorn "app:create_app()"'

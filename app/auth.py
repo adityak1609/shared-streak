@@ -22,6 +22,17 @@ def invite_destination():
     return candidate if INVITE_PATH.fullmatch(candidate) else ""
 
 
+def start_session(user_id, username, next_path):
+    source = session.get("invite_source")
+    session.clear()
+    session["user_id"] = user_id
+    session["username"] = username
+    session.permanent = True
+    if (next_path and isinstance(source, dict)
+            and source.get("token") == next_path.removeprefix("/invite/")):
+        session["invite_source"] = source
+
+
 def login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
@@ -57,18 +68,21 @@ def signup():
                             "SELECT id, ref FROM partnerships WHERE invite_token = %s",
                             (next_path.removeprefix("/invite/"),),
                         ).fetchone()
+                    source = session.get("invite_source")
+                    source_ref = (
+                        source.get("ref") if invitation and isinstance(source, dict)
+                        and source.get("token") == next_path.removeprefix("/invite/")
+                        else invitation["ref"] if invitation else None
+                    )
                     record_event(
                         db, "signup", user_id=user["id"],
                         partnership_id=invitation["id"] if invitation else None,
-                        payload={"ref": invitation["ref"]} if invitation else {},
+                        payload={"ref": source_ref} if invitation else {},
                     )
             except errors.UniqueViolation:
                 flash("That username is already taken.", "error")
             else:
-                session.clear()
-                session["user_id"] = user["id"]
-                session["username"] = username
-                session.permanent = True
+                start_session(user["id"], username, next_path)
                 return redirect(next_path or url_for("dashboard"))
     return render_template("signup.html", next_path=next_path)
 
@@ -79,16 +93,22 @@ def login():
     if request.method == "POST":
         username = request.form.get("username", "").strip().lower()
         password = request.form.get("password", "")
+        if not USERNAME.fullmatch(username) or len(password) > 128:
+            flash("Incorrect username or password.", "error")
+            return render_template("login.html", next_path=next_path), 401
         try:
             remote_ip = str(ipaddress.ip_address(request.remote_addr or "127.0.0.1"))
         except ValueError:
             remote_ip = "127.0.0.1"
         db = get_db()
         with db.transaction():
-            # Serialize attempts for this username and IP, including across workers.
+            # The IP lock also serializes attempts spread across several usernames.
             db.execute(
                 "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
-                (f"login:{username}:{remote_ip}",),
+                (f"login-ip:{remote_ip}",),
+            )
+            db.execute(
+                "DELETE FROM login_attempts WHERE attempted_at < now() - interval '1 day'"
             )
             attempts = db.execute(
                 "SELECT count(*) AS total FROM login_attempts "
@@ -96,7 +116,13 @@ def login():
                 "AND attempted_at > now() - interval '15 minutes'",
                 (username, remote_ip),
             ).fetchone()["total"]
-            if attempts >= 5:
+            ip_attempts = db.execute(
+                "SELECT count(*) AS total FROM login_attempts "
+                "WHERE remote_ip = %s::inet "
+                "AND attempted_at > now() - interval '15 minutes'",
+                (remote_ip,),
+            ).fetchone()["total"]
+            if attempts >= 5 or ip_attempts >= 30:
                 flash("Too many attempts. Try again in 15 minutes.", "error")
                 return render_template("login.html", next_path=next_path), 429
 
@@ -119,10 +145,7 @@ def login():
                 (username, remote_ip),
             )
 
-        session.clear()
-        session["user_id"] = user["id"]
-        session["username"] = username
-        session.permanent = True
+        start_session(user["id"], username, next_path)
         return redirect(next_path or url_for("dashboard"))
     return render_template("login.html", next_path=next_path)
 

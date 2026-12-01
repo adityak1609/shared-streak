@@ -1,20 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Sign up · Shared Streak{% endblock %}
+{% from "macros.html" import icon %}
+{% block title %}Create an account &middot; Shared Streak{% endblock %}
 {% block content %}
-<section class="card">
-  <h1>Create an account</h1>
-  <form method="post">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <input type="hidden" name="next" value="{{ next_path }}">
-    <label for="username">Username</label>
-    <input id="username" name="username" autocomplete="username" required
-           minlength="3" maxlength="30" pattern="[A-Za-z0-9_]+"
-           value="{{ request.form.get('username', '') }}">
-    <label for="password">Password</label>
-    <input id="password" name="password" type="password" autocomplete="new-password"
-           required minlength="8" maxlength="128">
-    <button class="button" type="submit">Sign up</button>
-  </form>
-  <p>Already have an account? <a href="{{ url_for('auth.login', next=next_path) }}">Log in</a>.</p>
-</section>
+<div class="auth-layout">
+  <div class="auth-story"><p class="eyebrow">YOUR NEXT SMALL BEGINNING</p><h1>A good habit.<br>A great teammate.</h1><p>Make a little promise to yourself, and keep it with someone who cares.</p><div class="story-pair"><span class="avatar">You</span><span class="pair-line"></span><span class="avatar avatar-peach">{{ icon('users') }}</span></div><span class="quiet">One shared streak, built one day at a time.</span></div>
+  <section class="form-card"><p class="eyebrow">{{ 'YOU HAVE A GOAL TO JOIN' if next_path else 'YOUR FIRST STEP' }}</p><h2>Create your account</h2><p class="muted">{{ 'Your invite will be waiting after signup.' if next_path else 'Just a username and a password.' }}</p>
+  <form method="post" class="stack-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="next" value="{{ next_path }}">
+    <div class="field"><label for="username">Username</label><input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="30" pattern="[A-Za-z0-9_]+" value="{{ request.form.get('username', '') }}" placeholder="e.g. aditya" aria-describedby="username-help"><small id="username-help">3-30 letters, numbers, or underscores.</small></div>
+    <div class="field"><label for="password">Password</label><div class="password-field"><input id="password" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="At least 8 characters"><button type="button" data-password-toggle="password" aria-pressed="false">Show</button></div></div>
+    <button class="button button-full" type="submit">Create account {{ icon('arrow') }}</button>
+  </form><p class="form-switch">Already have an account? <a href="{{ url_for('auth.login', next=next_path) }}">Log in</a></p>
+  </section>
+</div>
 {% endblock %}

@@ -31,6 +31,8 @@ def main():
         raise SystemExit("Set DATABASE_URL before running migrations")
 
     with psycopg.connect(database_url, autocommit=True) as conn:
+        # One session lock covers table creation and every migration on startup.
+        conn.execute("SELECT pg_advisory_lock(7182401)")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS schema_migrations (
                 version integer PRIMARY KEY,
@@ -42,14 +44,22 @@ def main():
         for version, path in migration_files():
             sql = path.read_text(encoding="utf-8")
             checksum = hashlib.sha256(sql.encode("utf-8")).hexdigest()
+            legacy_blank_line_checksum = hashlib.sha256(
+                (sql + "\n").encode("utf-8")
+            ).hexdigest()
             with conn.transaction():
-                conn.execute("SELECT pg_advisory_xact_lock(7182401)")
                 applied = conn.execute(
                     "SELECT filename, checksum FROM schema_migrations WHERE version = %s",
                     (version,),
                 ).fetchone()
                 if applied:
-                    if applied != (path.name, checksum):
+                    if applied == (path.name, legacy_blank_line_checksum):
+                        # The early prototype migration had one harmless blank line at EOF.
+                        conn.execute(
+                            "UPDATE schema_migrations SET checksum = %s WHERE version = %s",
+                            (checksum, version),
+                        )
+                    elif applied != (path.name, checksum):
                         raise RuntimeError(f"Applied migration changed: {path.name}")
                     print(f"Already applied: {path.name}")
                     continue

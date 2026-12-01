@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} &middot; Shared Streak{% endblock %}
+{% block content %}
+<div class="focused-layout"><section class="form-card error-card"><p class="eyebrow">ERROR {{ code }}</p><h1>{{ 'Page not found.' if code == 404 else 'Please try that again.' }}</h1><p class="muted">{{ message }}</p><a class="button" href="{{ url_for('index') }}">Back to home</a></section></div>
+{% endblock %}

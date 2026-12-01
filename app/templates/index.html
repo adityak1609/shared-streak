@@ -1,12 +1,31 @@
 {% extends "base.html" %}
-{% block title %}Shared Streak{% endblock %}
+{% from "macros.html" import icon %}
 {% block content %}
-<section class="card">
-  <h1>Show up together, every day.</h1>
-  <p>Choose one goal with a friend. Your shared streak grows when both of you check in.</p>
-  <div class="actions">
-    <a class="button" href="{{ url_for('auth.signup') }}">Create an account</a>
-    <a class="button secondary" href="{{ url_for('auth.login') }}">Log in</a>
+<section class="hero">
+  <div class="hero-copy">
+    <p class="eyebrow"><span class="tiny-dot"></span> BUILT FOR SHOWING UP TOGETHER</p>
+    <h1>Small habits.<br>Stronger <em>together.</em></h1>
+    <p class="hero-description">Pick a daily goal. Invite a friend. Build one streak that grows only when you both show up.</p>
+    <div class="actions"><a class="button button-large" href="{{ url_for('auth.signup') }}">Start a shared goal {{ icon('arrow') }}</a></div>
+    <p class="quiet">One daily check-in. A friend in your corner.</p>
+    <div class="hero-principles"><span>{{ icon('check') }} Free to start</span><span>{{ icon('check') }} No app download</span></div>
   </div>
+  <div class="hero-demo" aria-label="Example shared goal">
+    <div class="demo-note">A glimpse of your shared streak <span>&searr;</span></div>
+    <div class="demo-card">
+      <div class="card-top"><span class="eyebrow">YOUR DAILY RITUAL</span><span class="state-badge complete">{{ icon('check') }} Day complete</span></div>
+      <h2>Read 10 pages</h2><p class="muted">A little more curious, every day.</p>
+      <div class="demo-streak">{{ icon('flame') }}<strong>12</strong><span>days<br>together</span></div>
+      <div class="week-strip" aria-hidden="true">{% for day in ['M','T','W','T','F','S','S'] %}<div><span>{{ day }}</span><i>{{ icon('check') }}</i></div>{% endfor %}</div>
+      <div class="demo-people"><span class="avatar">Y</span><span>You checked in</span>{{ icon('check') }}</div>
+      <div class="demo-people"><span class="avatar avatar-peach">A</span><span>A friend checked in</span>{{ icon('check') }}</div>
+      <div class="demo-finish">Two check-ins. One shared win.</div>
+    </div><span class="demo-caption">Example goal and streak</span>
+  </div>
+</section>
+<section class="how-it-works" aria-label="How it works">
+  <div><span class="step-number">01</span><h2>Make it small</h2><p>Choose something you can repeat, even on a busy day.</p></div>
+  <div><span class="step-number">02</span><h2>Bring your person</h2><p>Send one invite link to a friend who wants to show up with you.</p></div>
+  <div><span class="step-number">03</span><h2>Keep showing up</h2><p>Check in, send a gentle nudge, and watch your shared streak grow.</p></div>
 </section>
 {% endblock %}

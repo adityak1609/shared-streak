@@ -11,6 +11,7 @@ def get_db():
             current_app.config["DATABASE_URL"],
             autocommit=True,
             row_factory=dict_row,
+            connect_timeout=5,
         )
     return g.db
 

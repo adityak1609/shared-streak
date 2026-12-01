@@ -1,18 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Log in · Shared Streak{% endblock %}
+{% from "macros.html" import icon %}
+{% block title %}Welcome back &middot; Shared Streak{% endblock %}
 {% block content %}
-<section class="card">
-  <h1>Log in</h1>
-  <form method="post">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <input type="hidden" name="next" value="{{ next_path }}">
-    <label for="username">Username</label>
-    <input id="username" name="username" autocomplete="username" required
-           value="{{ request.form.get('username', '') }}">
-    <label for="password">Password</label>
-    <input id="password" name="password" type="password" autocomplete="current-password" required>
-    <button class="button" type="submit">Log in</button>
-  </form>
-  <p>New here? <a href="{{ url_for('auth.signup', next=next_path) }}">Create an account</a>.</p>
-</section>
+<div class="auth-layout">
+  <div class="auth-story"><p class="eyebrow">ONE SMALL STEP TODAY</p><h1>Good to have<br>you back.</h1><p>Your goals, your people, and your next check-in are waiting.</p><div class="story-pair"><span class="avatar">{{ icon('check') }}</span><span class="pair-line"></span><span class="avatar avatar-peach">{{ icon('check') }}</span></div><span class="quiet">Progress feels better when you share it.</span></div>
+  <section class="form-card"><p class="eyebrow">{{ 'CONTINUE TO YOUR INVITE' if next_path else 'WELCOME BACK' }}</p><h2>Log in</h2><p class="muted">Let's keep showing up.</p>
+  <form method="post" class="stack-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="next" value="{{ next_path }}">
+    <div class="field"><label for="username">Username</label><input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="30" value="{{ request.form.get('username', '') }}" placeholder="Your username"></div>
+    <div class="field"><label for="password">Password</label><div class="password-field"><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Your password"><button type="button" data-password-toggle="password" aria-pressed="false">Show</button></div></div>
+    <button class="button button-full" type="submit">Log in {{ icon('arrow') }}</button>
+  </form><p class="form-switch">New here? <a href="{{ url_for('auth.signup', next=next_path) }}">Create an account</a></p>
+  </section>
+</div>
 {% endblock %}

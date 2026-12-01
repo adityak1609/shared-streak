@@ -1,26 +1,33 @@
+{% from "macros.html" import icon %}
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#173f35">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
   <title>{% block title %}Shared Streak{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script defer src="{{ url_for('static', filename='app.js') }}"></script>
 </head>
 <body>
-  <header class="site-header">
-    <a class="brand" href="{{ url_for('index') }}">Shared Streak</a>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header"><div class="header-inner">
+    <a class="brand" href="{{ url_for('index') }}" aria-label="Shared Streak home"><span class="brand-mark" aria-hidden="true"><i></i><i></i></span><span>shared<span class="brand-light">streak</span><span class="brand-dot">.</span></span></a>
+    <nav class="header-nav" aria-label="Main navigation">
     {% if session.get('user_id') %}
-    <form action="{{ url_for('auth.logout') }}" method="post">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button class="text-button" type="submit">Log out</button>
-    </form>
+      <a class="nav-link" href="{{ url_for('dashboard') }}">My goals</a>
+      <form action="{{ url_for('auth.logout') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="text-button" type="submit">Log out</button></form>
+    {% else %}
+      <a class="nav-link" href="{{ url_for('auth.login') }}">Log in</a>
+      <a class="button button-small" href="{{ url_for('auth.signup') }}">Get started {{ icon('arrow') }}</a>
     {% endif %}
-  </header>
-  <main class="container">
-    {% for category, message in get_flashed_messages(with_categories=true) %}
-    <p class="notice {{ category }}" role="alert">{{ message }}</p>
-    {% endfor %}
+    </nav>
+  </div></header>
+  <main id="main" class="container">
+    {% for category, message in get_flashed_messages(with_categories=true) %}<div class="notice {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</div>{% endfor %}
     {% block content %}{% endblock %}
   </main>
+  <footer class="site-footer"><span>One goal. Two people. A little progress every day.</span><span>Days reset at midnight in India.</span></footer>
+  <div id="copy-status" class="sr-only" role="status" aria-live="polite"></div>
 </body>
 </html>
