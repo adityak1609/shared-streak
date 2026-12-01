@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Chai ledger &middot; Shared Streak{% endblock %}
+{% block title %}Chai ledger &middot; PairStreak{% endblock %}
 {% block content %}
 <div class="focused-layout">
   <a class="back-link" href="{{ url_for('dashboard') }}">&larr; Back to your goals</a>
   <section class="form-card ledger-page">
     <p class="eyebrow">CHAI LEDGER</p>
     <h1>{{ partnership.goal }}</h1>
-    <p class="muted">A debt is final only after the following-day save window closes. A new debt needs a new streak of at least 3 complete days.</p>
+    <p class="muted">A debt is final only after the following-day save window closes. A new debt needs a new streak of at least {{ config.MIN_QUALIFYING_STREAK_DAYS }} complete days.</p>
     {% if entries %}
       <ul class="ledger-list">
       {% for entry in entries %}

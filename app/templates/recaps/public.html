@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ card.title }} - PairStreak{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='recaps.css') }}">
+<meta property="og:title" content="{{ card.title }}"><meta property="og:description" content="{{ card.metrics.goal }}">
+<meta property="og:image" content="{{ share_url.split('?')[0] }}.png"><meta property="og:type" content="website">
+<script defer src="{{ url_for('static', filename='recaps.js') }}"></script>
+{% endblock %}
+{% block content %}
+<div class="section-heading"><div><p class="eyebrow">A SHARED MOMENT</p><h1>{{ card.title }}</h1></div><span class="recap-approved">Approved by both partners</span></div>
+{% include "recaps/_card.html" %}
+<div class="recap-share-actions"><button class="button" type="button" data-recap-share="{{ share_url }}">Share recap</button><a class="button button-secondary" download href="{{ url_for('recaps.png', token=card.token) }}">Download PNG</a></div>
+<p id="recap-share-status" role="status" aria-live="polite"></p>
+<div class="copy-control"><input id="recap-share-link" value="{{ share_url }}" readonly aria-label="Recap sharing link"><button class="button button-secondary button-copy" type="button" data-copy-target="recap-share-link" data-copy-label="Recap link">Copy link</button></div>
+<section class="recap-cta"><h2>Your next small win can be shared.</h2><p>Pick a goal, invite one friend, and show up together.</p><a class="button" href="{{ url_for('auth.signup', ref=recap_ref) }}">Start your own shared streak</a></section>
+{% endblock %}

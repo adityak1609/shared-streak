@@ -1,0 +1,17 @@
+<section class="recap-art" aria-label="{{ card.title }}">
+  <div class="recap-brand">PairStreak<span>.</span></div>
+  <div class="recap-art-body">
+    <div class="recap-art-copy">
+      <p class="recap-kicker">{{ (card.milestone ~ '-day milestone') if card.kind == 'milestone' else 'Weekly recap' }}</p>
+      <h2>{{ card.metrics.goal }}</h2>
+      <p class="recap-people">{{ card.metrics.creator }} <span>+</span> {{ card.metrics.partner }}</p>
+      <p class="recap-dates">{{ card.period_start.strftime('%d %b') }} &ndash; {{ card.period_end.strftime('%d %b %Y') }}</p>
+    </div>
+    <div class="recap-big-stat"><strong>{{ card.metrics.current_streak }}</strong><span>day streak</span></div>
+  </div>
+  <div class="recap-art-stats">
+    <div><span>Best shared day</span><strong>{{ card.metrics.best_weekday or 'Not yet' }}</strong></div>
+    <div><span>After 11 pm in India</span><strong>{{ card.metrics.late_checkin_percent }}% <small>of check-ins</small></strong></div>
+    <p>A little progress,<br><strong>together.</strong></p>
+  </div>
+</section>

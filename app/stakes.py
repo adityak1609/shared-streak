@@ -27,17 +27,9 @@ def reconcile_breaks(db, partnership, action_time):
     minimum = current_app.config["MIN_QUALIFYING_STREAK_DAYS"]
     breaks = db.execute(
         """
-        WITH numbered AS (
-            SELECT local_date,
-                   local_date - (row_number() OVER (ORDER BY local_date))::integer AS run_key
-            FROM complete_days WHERE partnership_id = %s
-        ), runs AS (
-            SELECT max(local_date) AS last_day, count(*) AS days
-            FROM numbered GROUP BY run_key
-        )
         SELECT last_day + 1 AS broken_on
-        FROM runs
-        WHERE days >= %s
+        FROM streak_runs
+        WHERE partnership_id = %s AND days >= %s
           AND last_day + 1 > app_local_date(%s::timestamptz)
           AND last_day + 1 <= %s::date
         ORDER BY broken_on

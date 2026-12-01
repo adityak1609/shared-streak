@@ -6,7 +6,6 @@ import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
-from pathlib import Path
 from unittest.mock import patch
 
 import psycopg
@@ -17,9 +16,9 @@ from psycopg.rows import dict_row
 import os
 
 from app import create_app
+from scripts.migrate import migration_files
 
 
-ROOT = Path(__file__).resolve().parents[1]
 TOKEN = re.compile(rb'name="csrf_token" value="([^"]+)"')
 
 
@@ -31,11 +30,11 @@ class FlowTests(unittest.TestCase):
         cls.schema = "test_flow_" + secrets.token_hex(6)
         cls.db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(cls.schema)))
         cls.db.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(cls.schema)))
-        for name in ("001_auth.sql", "002_partnerships.sql", "003_auth_limits.sql",
-                     "004_chai_stakes.sql"):
-            cls.db.execute((ROOT / "migrations" / name).read_text(encoding="utf-8"))
+        migrations = migration_files()
+        for _, path in migrations:
+            cls.db.execute(path.read_text(encoding="utf-8"))
         cls.db.execute("CREATE TABLE schema_migrations (version integer PRIMARY KEY)")
-        cls.db.execute("INSERT INTO schema_migrations (version) VALUES (4)")
+        cls.db.execute("INSERT INTO schema_migrations (version) VALUES (%s)", (migrations[-1][0],))
         cls.app = create_app({
             "TESTING": True,
             "SECRET_KEY": "isolated-flow-test-secret",
@@ -292,6 +291,31 @@ class FlowTests(unittest.TestCase):
         ).fetchall()
         self.assertEqual({row["event_type"]: row["total"] for row in counts},
                          {"check_in": 2, "nudge_sent": 1})
+
+    def test_nudge_tone_is_assigned_once_and_shown_to_recipient(self):
+        self.signup(self.a, "owner")
+        self.signup(self.b, "guest")
+        path, token = self.new_goal(self.a)
+        self.accept(self.b, path)
+        partnership_id = self.partnership_id(token)
+        form_token = self.csrf(self.a.get("/dashboard"))
+        route = f"/partnerships/{partnership_id}/nudge"
+        with patch("app.partnerships.secrets.choice", return_value="funny") as choose:
+            self.assertEqual(self.a.post(route, data={
+                "csrf_token": form_token, "tone": "neutral",
+            }).status_code, 302)
+            self.assertEqual(set(choose.call_args.args[0]), {"hype", "guilt", "funny", "neutral"})
+        with patch("app.partnerships.secrets.choice", return_value="guilt"):
+            self.assertEqual(self.a.post(route, data={"csrf_token": form_token}).status_code, 302)
+        self.assertIn(b"Your streak called.", self.b.get("/dashboard").data)
+        row = self.db.execute(
+            "SELECT n.tone, e.payload FROM nudges n JOIN events e "
+            "ON e.partnership_id = n.partnership_id AND e.event_type = 'nudge_sent' "
+            "WHERE n.partnership_id = %s", (partnership_id,),
+        ).fetchall()
+        self.assertEqual(len(row), 1)
+        self.assertEqual(row[0]["tone"], "funny")
+        self.assertEqual(row[0]["payload"]["tone"], "funny")
 
     def test_creator_and_second_acceptance_are_rejected(self):
         self.signup(self.a, "owner")
@@ -580,6 +604,7 @@ class FlowTests(unittest.TestCase):
     def test_csrf_login_limit_and_safe_redirect(self):
         username = self.signup(self.a, "owner")
         self.assertEqual(self.b.post("/goals/new", data={"goal": "No CSRF"}).status_code, 400)
+        self.assertEqual(self.a.post("/goals/new", data={"csrf_token": "चाय"}).status_code, 400)
         page = self.a.get("/dashboard")
         self.a.post("/logout", data={"csrf_token": self.csrf(page)})
         for _ in range(5):

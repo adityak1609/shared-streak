@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Review your recap - PairStreak{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='recaps.css') }}">{% endblock %}
+{% block content %}
+<div class="section-heading"><div><p class="eyebrow">{{ 'SHARED RECAP' if card.shared else 'PRIVATE PREVIEW' }}</p><h1>{{ card.title }}</h1></div><a class="text-button" href="{{ url_for('recaps.history', partnership_id=partnership.id) }}">All recaps</a></div>
+{% include "recaps/_card.html" %}
+<section class="recap-consent">
+  <h2>You both decide what to share</h2>
+  <p>The public card contains the two usernames, goal, and these recap metrics. Both partners must approve this version. Either person can revoke access to its public page and PNG.</p>
+  {% if not card.available %}<p class="notice error">Saved days changed this milestone. Open your recap list to review the updated milestone.</p>{% endif %}
+  <div class="recap-approvals"><span>{{ card.metrics.creator }}: {{ 'approved' if card.creator_consent_at else 'not approved' }}</span><span>{{ card.metrics.partner }}: {{ 'approved' if card.partner_consent_at else 'not approved' }}</span></div>
+  {% if card.available or my_consent %}<form method="post" action="{{ url_for('recaps.consent', partnership_id=partnership.id, card_id=card.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="snapshot_hash" value="{{ card.snapshot_hash }}">
+    <button class="button {{ 'button-secondary' if my_consent else '' }}" name="decision" value="{{ 'revoke' if my_consent else 'allow' }}">{{ 'Revoke my approval' if my_consent else 'Approve sharing this card' }}</button>
+  </form>{% endif %}
+  {% if card.shared %}<div class="recap-share-actions"><a class="button button-secondary" href="{{ share_url }}">Open shared card</a><a class="text-button" download href="{{ url_for('recaps.png', token=card.token) }}">Download PNG</a></div>{% else %}<p class="muted">The public page and PNG are unavailable until both approvals are in place.</p>{% endif %}
+</section>
+{% endblock %}

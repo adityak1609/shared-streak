@@ -190,6 +190,8 @@ progress::-moz-progress-bar { background: var(--lime); }
 .empty-icon { display: inline-flex; align-items: center; justify-content: center; width: 54px; height: 54px; border-radius: 17px; background: #e8eedf; color: #76914b; margin-bottom: 20px; }
 .empty-icon .icon { width: 26px; height: 26px; }
 .empty-state p { color: var(--muted); font-size: 14px; margin: 14px 0 22px; }
+.empty-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
+.goal-tools { display: flex; flex-wrap: wrap; column-gap: 18px; }
 .auth-layout { max-width: 950px; margin: 35px auto; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 90px; }
 .auth-story h1 { font-size: 43px; margin: 18px 0; }
 .auth-story>p:not(.eyebrow) { color: var(--muted); font-size: 16px; max-width: 310px; }
@@ -272,7 +274,8 @@ progress::-moz-progress-bar { background: var(--lime); }
 @media (max-width: 440px) {
   .header-inner,.container,.site-footer { width: calc(100% - 32px); }
   .header-nav .button-small { display: none; }
-  .header-nav { gap: 18px; }
+  .header-nav { gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+  .header-nav .nav-link,.header-nav .text-button { font-size: 12px; }
   .brand { font-size: 20px; }
   .brand-mark { transform: scale(.9); margin-right: -3px; }
   .hero h1 { font-size: 44px; }
@@ -314,3 +317,9 @@ progress::-moz-progress-bar { background: var(--lime); }
   .invite-header h1 { font-size: 29px; }
 }
 @media (prefers-reduced-motion: reduce) { *,*::before,*::after { transition: none !important; } }
+
+.field select { width: 100%; min-height: 48px; border: 1px solid #d8dfd1; border-radius: 8px; padding: 10px 12px; background: #fcfdfa; color: var(--ink); font: inherit; }
+.match-opt-in { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
+.match-opt-in input { width: 18px; height: 18px; flex: 0 0 auto; accent-color: #526e35; }
+.match-help { margin-top: -13px; color: var(--muted); font-size: 12px; }
+.match-status { margin-top: 18px; padding: 11px 13px; border: 1px solid #d7e0cb; border-radius: 8px; background: #f2f7ea; font-size: 13px; }

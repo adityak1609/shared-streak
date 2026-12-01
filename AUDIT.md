@@ -51,3 +51,9 @@ The open items are choices or launch checks, so M0 leaves them unchanged. They s
 - M1 adds `events.broken_on`, preserves and labels legacy v1 break events, and documents the lazy detection delay and three-day rule. The no-cron detection delay remains by design.
 - The `pytest` deviation is resolved with a test-only dependency; the PostgreSQL suite runs under pytest.
 - Trusted-proxy configuration, invite-link exposure, signup abuse control, interpretation of link-created/opened events, public naming, and public deployment verification remain open for later milestones or launch decisions.
+
+## Status after v2
+
+- The UI uses PairStreak. The funnel and README distinguish link creation and opens from actual sends and unique viewers.
+- The save window, real break date, and PostgreSQL tests cover the original break timing and test framework findings.
+- Trusted proxy handling, invite access logs, signup abuse controls, and public HTTPS verification depend on the chosen host. See the [release checks](docs/v2.md#release-checks).

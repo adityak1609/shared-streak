@@ -60,7 +60,7 @@ def create_app(test_config=None):
         if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
             expected = session.get("csrf_token", "")
             supplied = request.form.get("csrf_token", "")
-            if not expected or not hmac.compare_digest(expected, supplied):
+            if not expected or not supplied.isascii() or not hmac.compare_digest(expected, supplied):
                 abort(400, description="Invalid CSRF token")
 
     @app.after_request
@@ -86,11 +86,17 @@ def create_app(test_config=None):
         ), 500
 
     from .auth import bp as auth_bp
+    from .matching import bp as matching_bp
     from .partnerships import bp as partnerships_bp
+    from .recaps import bp as recaps_bp
+    from .saves import bp as saves_bp
     from .stakes import bp as stakes_bp
 
     app.register_blueprint(auth_bp)
+    app.register_blueprint(matching_bp)
     app.register_blueprint(partnerships_bp)
+    app.register_blueprint(recaps_bp)
+    app.register_blueprint(saves_bp)
     app.register_blueprint(stakes_bp)
 
     @app.get("/")
@@ -119,7 +125,7 @@ def create_app(test_config=None):
             ).fetchone()["version"]
         except DatabaseError:
             return {"status": "database unavailable"}, 503
-        if version is None or version < 4:
+        if version is None or version < 8:
             return {"status": "migration required"}, 503
         return {"status": "ok"}
 

@@ -4,14 +4,13 @@ import os
 import secrets
 import unittest
 from datetime import date, timedelta
-from pathlib import Path
 
 import psycopg
 from psycopg import sql
 from psycopg.rows import dict_row
 
 
-ROOT = Path(__file__).resolve().parents[1]
+from scripts.migrate import migration_files
 
 
 @unittest.skipUnless(os.environ.get("TEST_DATABASE_URL"), "Set TEST_DATABASE_URL")
@@ -22,8 +21,8 @@ class StreakTests(unittest.TestCase):
         cls.schema = "test_streak_" + secrets.token_hex(6)
         cls.db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(cls.schema)))
         cls.db.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(cls.schema)))
-        for name in ("001_auth.sql", "002_partnerships.sql"):
-            cls.db.execute((ROOT / "migrations" / name).read_text(encoding="utf-8"))
+        for _, path in migration_files():
+            cls.db.execute(path.read_text(encoding="utf-8"))
         cls.today = cls.db.execute("SELECT app_local_date(now()) AS day").fetchone()["day"]
 
     @classmethod

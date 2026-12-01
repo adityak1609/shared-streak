@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Recaps - PairStreak{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='recaps.css') }}">{% endblock %}
+{% block content %}
+<div class="section-heading"><div><p class="eyebrow">YOUR PROGRESS, TOGETHER</p><h1>Recap cards</h1><p>{{ partnership.goal }}</p></div><a class="button button-secondary" href="{{ url_for('dashboard') }}">Back to goals</a></div>
+<p class="recap-intro">Review your completed weeks and 7, 30, and 100-day milestones. A card stays private until you both approve sharing.</p>
+<div class="recap-history">
+{% for card in cards %}
+  <article class="recap-history-item"><div><span class="eyebrow">{{ card.period_end.strftime('%d %b %Y') }}</span><h2>{{ card.title }}</h2><p>{{ 'Shared with both approvals' if card.shared else 'Private - approval needed from both partners' }}</p></div><a class="button button-secondary" href="{{ url_for('recaps.preview', partnership_id=partnership.id, card_id=card.id) }}">Review card</a></article>
+{% else %}
+  <article class="recap-empty"><h2>Your first recap is on its way</h2><p>A weekly card appears after Sunday finishes in India. Shared streak milestones appear at 7, 30, and 100 days.</p></article>
+{% endfor %}
+</div>
+{% endblock %}

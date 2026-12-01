@@ -1,6 +1,6 @@
 # M1: chai stakes and break ledger
 
-This milestone adds optional, mutually agreed forfeits. It does not add saves yet. The dashboard explains which missed days are still inside the future save window; M2 will add the action that can cover them.
+This milestone added optional, mutually agreed forfeits. In v2, M2 adds a save action during the following-day window.
 
 ## Agreement
 

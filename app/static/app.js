@@ -18,9 +18,10 @@ document.querySelectorAll("[data-copy-target]").forEach((button) => {
     const label = button.querySelector("span") || button;
     const original = label.textContent;
     label.textContent = copied ? "Copied!" : "Select & copy";
+    const subject = button.dataset.copyLabel || "Invite link";
     document.getElementById("copy-status").textContent = copied
-      ? "Invite link copied. Send it to your friend."
-      : "Select the invite link and copy it manually.";
+      ? subject + " copied."
+      : "Select the link and copy it manually.";
     setTimeout(() => { label.textContent = original; }, 2500);
   });
 });

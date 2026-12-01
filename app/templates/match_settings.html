@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Match Me &middot; PairStreak{% endblock %}
+{% block content %}
+<div class="focused-layout">
+  <a class="back-link" href="{{ url_for('dashboard') }}">&larr; Back to your goals</a>
+  <section class="form-card goal-form">
+    <h1>Match Me</h1>
+    <p class="muted">Join the waiting list to find a partner with a similar goal. Your match sees your username and goal category.</p>
+    {% if active_match %}
+      <p class="match-status" role="status">You have an active match. Find it on your dashboard.</p>
+    {% elif profile and profile.queued_at %}
+      <p class="match-status" role="status">You're on the waiting list. Any new match will appear on your dashboard.</p>
+    {% endif %}
+    <form method="post" class="stack-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field">
+        <label for="match-category">Goal category</label>
+        <select id="match-category" name="category" required>
+          <option value="">Choose a category</option>
+          {% for value, label in categories.items() %}
+            <option value="{{ value }}"{% if profile and profile.category == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="match-window">Preferred check-in time (IST)</label>
+        <select id="match-window" name="check_in_window" required>
+          <option value="">Choose a time</option>
+          {% for value, label in windows.items() %}
+            <option value="{{ value }}"{% if profile and profile.check_in_window == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% if not active_match %}
+        <label class="match-opt-in"><input type="checkbox" name="find_partner" value="yes"{% if profile and profile.queued_at %} checked{% endif %}> Find me a partner</label>
+        <small class="match-help">An organizer runs matching periodically. You can leave a new match within 48 hours.</small>
+      {% endif %}
+      <button class="button button-full" type="submit">Save preferences</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

@@ -45,7 +45,10 @@ def login_required(view):
 
 @bp.route("/signup", methods=["GET", "POST"])
 def signup():
+    from .recaps import validated_recap_source
+
     next_path = invite_destination()
+    recap_ref = request.args.get("ref", "") or request.form.get("recap_ref", "")
     if request.method == "POST":
         username = request.form.get("username", "").strip().lower()
         password = request.form.get("password", "")
@@ -57,34 +60,44 @@ def signup():
             db = get_db()
             try:
                 with db.transaction():
-                    user = db.execute(
-                        "INSERT INTO users (username, password_hash) VALUES (%s, %s) "
-                        "RETURNING id",
-                        (username, generate_password_hash(password)),
-                    ).fetchone()
                     invitation = None
                     if next_path:
                         invitation = db.execute(
-                            "SELECT id, ref FROM partnerships WHERE invite_token = %s",
+                            "SELECT id, ref FROM partnerships "
+                            "WHERE invite_token = %s AND source = 'invite'",
                             (next_path.removeprefix("/invite/"),),
                         ).fetchone()
                     source = session.get("invite_source")
-                    source_ref = (
+                    invite_ref = (
                         source.get("ref") if invitation and isinstance(source, dict)
                         and source.get("token") == next_path.removeprefix("/invite/")
                         else invitation["ref"] if invitation else None
                     )
+                    recap = None if invitation else validated_recap_source(
+                        db, recap_ref, session.get("recap_source")
+                    )
+                    source_ref = recap["ref"] if recap else invite_ref
+                    user = db.execute(
+                        "INSERT INTO users (username, password_hash, signup_ref) "
+                        "VALUES (%s, %s, %s) RETURNING id",
+                        (username, generate_password_hash(password), source_ref),
+                    ).fetchone()
+                    attribution = {"ref": source_ref} if invitation or recap else {}
+                    if recap:
+                        attribution["recap_id"] = recap["recap_id"]
                     record_event(
                         db, "signup", user_id=user["id"],
-                        partnership_id=invitation["id"] if invitation else None,
-                        payload={"ref": source_ref} if invitation else {},
+                        partnership_id=invitation["id"] if invitation else (
+                            recap["partnership_id"] if recap else None
+                        ),
+                        payload=attribution,
                     )
             except errors.UniqueViolation:
                 flash("That username is already taken.", "error")
             else:
                 start_session(user["id"], username, next_path)
                 return redirect(next_path or url_for("dashboard"))
-    return render_template("signup.html", next_path=next_path)
+    return render_template("signup.html", next_path=next_path, recap_ref=recap_ref)
 
 
 @bp.route("/login", methods=["GET", "POST"])
