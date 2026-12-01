@@ -20,9 +20,12 @@ SOURCE_TAG = re.compile(r"^[a-z0-9_-]{1,64}$")
 def new_goal():
     if request.method == "POST":
         goal = request.form.get("goal", "").strip()
+        forfeit_text = request.form.get("forfeit_text", "").strip() or None
         ref = request.form.get("ref", "").strip() or None
         if not 1 <= len(goal) <= 160:
             flash("Write a goal between 1 and 160 characters.", "error")
+        elif forfeit_text and len(forfeit_text) > 80:
+            flash("Keep the forfeit to 80 characters or fewer.", "error")
         elif ref and not SOURCE_TAG.fullmatch(ref):
             flash("This source link is invalid. Please open the new-goal page again.", "error")
         else:
@@ -30,9 +33,9 @@ def new_goal():
             db = get_db()
             with db.transaction():
                 partnership = db.execute(
-                    "INSERT INTO partnerships (goal, creator_id, invite_token, ref) "
-                    "VALUES (%s, %s, %s, %s) RETURNING id",
-                    (goal, session["user_id"], token, ref),
+                    "INSERT INTO partnerships (goal, creator_id, invite_token, ref, forfeit_text) "
+                    "VALUES (%s, %s, %s, %s, %s) RETURNING id",
+                    (goal, session["user_id"], token, ref, forfeit_text),
                 ).fetchone()
                 record_event(
                     db, "invite_created", user_id=session["user_id"],
@@ -47,6 +50,8 @@ def invite(token):
     db = get_db()
     partnership = db.execute(
         "SELECT p.id, p.goal, p.status, p.creator_id, p.partner_id, p.ref, "
+        "p.forfeit_text, NOT EXISTS (SELECT 1 FROM check_ins c "
+        "WHERE c.partnership_id = p.id) AS no_check_ins, "
         "u.username AS creator_name FROM partnerships p "
         "JOIN users u ON u.id = p.creator_id WHERE p.invite_token = %s",
         (token,),
@@ -76,7 +81,7 @@ def accept_invite(token):
     db = get_db()
     with db.transaction():
         partnership = db.execute(
-            "SELECT id, creator_id, partner_id, status, ref FROM partnerships "
+            "SELECT id, creator_id, partner_id, status, ref, forfeit_text FROM partnerships "
             "WHERE invite_token = %s FOR UPDATE",
             (token,),
         ).fetchone()
@@ -88,6 +93,12 @@ def accept_invite(token):
             if partnership["partner_id"] == session["user_id"]:
                 return redirect(url_for("dashboard"))
             abort(409, description="This invite has already been accepted")
+        if partnership["forfeit_text"] and (
+            request.form.get("agree_forfeit") != "yes"
+            or request.form.get("agreed_forfeit_text") != partnership["forfeit_text"]
+        ):
+            flash("Review and agree to the current forfeit before joining.", "error")
+            return redirect(url_for("partnerships.invite", token=token))
         db.execute(
             "UPDATE partnerships SET partner_id = %s, status = 'active', "
             "activated_at = now() WHERE id = %s",
@@ -109,7 +120,8 @@ def accept_invite(token):
 
 def member_partnership_for_update(db, partnership_id, user_id):
     partnership = db.execute(
-        "SELECT id, creator_id, partner_id, status FROM partnerships "
+        "SELECT id, creator_id, partner_id, status, activated_at, forfeit_text "
+        "FROM partnerships "
         "WHERE id = %s AND %s IN (creator_id, partner_id) FOR UPDATE",
         (partnership_id, user_id),
     ).fetchone()
@@ -118,32 +130,17 @@ def member_partnership_for_update(db, partnership_id, user_id):
     return partnership
 
 
-def record_streak_break(db, partnership_id, action_time):
-    last_day = db.execute(
-        "SELECT max(local_date) AS day FROM complete_days WHERE partnership_id = %s",
-        (partnership_id,),
-    ).fetchone()["day"]
-    today = db.execute(
-        "SELECT app_local_date(%s::timestamptz) AS day", (action_time,),
-    ).fetchone()["day"]
-    if last_day is not None and last_day < today - timedelta(days=1):
-        db.execute(
-            "INSERT INTO events (event_type, partnership_id, payload) "
-            "VALUES ('streak_broken', %s, jsonb_build_object('missed_date', %s::text)) "
-            "ON CONFLICT DO NOTHING",
-            (partnership_id, (last_day + timedelta(days=1)).isoformat()),
-        )
-
-
 @bp.post("/partnerships/<int:partnership_id>/restart", endpoint="restart")
 @bp.post("/partnerships/<int:partnership_id>/check-in")
 @login_required
 def check_in(partnership_id):
+    from .stakes import reconcile_breaks
+
     db = get_db()
     with db.transaction():
-        member_partnership_for_update(db, partnership_id, session["user_id"])
+        partnership = member_partnership_for_update(db, partnership_id, session["user_id"])
         action_time = db.execute("SELECT clock_timestamp() AS at").fetchone()["at"]
-        record_streak_break(db, partnership_id, action_time)
+        reconcile_breaks(db, partnership, action_time)
         saved = db.execute(
             "INSERT INTO check_ins (partnership_id, user_id, checked_in_at) "
             "VALUES (%s, %s, %s) ON CONFLICT DO NOTHING RETURNING local_date",
@@ -196,32 +193,48 @@ def nudge(partnership_id):
 
 
 def dashboard_data(user_id):
+    from .stakes import reconcile_breaks
+
     db = get_db()
     with db.transaction():
-        return _dashboard_data(db, user_id)
+        partnerships = db.execute(
+            "SELECT id, creator_id, partner_id, status, activated_at, forfeit_text "
+            "FROM partnerships WHERE status = 'active' "
+            "AND %s IN (creator_id, partner_id) ORDER BY id FOR UPDATE",
+            (user_id,),
+        ).fetchall()
+        # streak_stats uses now(), so use the transaction's date consistently.
+        action_time = db.execute("SELECT now() AS at").fetchone()["at"]
+        for partnership in partnerships:
+            reconcile_breaks(db, partnership, action_time)
+        return _dashboard_data(db, user_id, action_time)
 
 
-def _dashboard_data(db, user_id):
+def _dashboard_data(db, user_id, action_time):
+    today = db.execute(
+        "SELECT app_local_date(%s::timestamptz) AS day", (action_time,)
+    ).fetchone()["day"]
     partnerships = db.execute(
         """
         SELECT p.id, p.goal, p.status, p.invite_token, p.creator_id,
-               p.partner_id, s.current_streak, s.best_streak,
+               p.partner_id, p.activated_at, p.forfeit_text,
+               s.current_streak, s.best_streak,
                CASE WHEN p.creator_id = %s THEN partner.username
                     ELSE creator.username END AS partner_name,
                EXISTS (
                    SELECT 1 FROM check_ins c WHERE c.partnership_id = p.id
-                     AND c.user_id = %s AND c.local_date = app_local_date(now())
+                     AND c.user_id = %s AND c.local_date = %s
                ) AS my_checked,
                EXISTS (
                    SELECT 1 FROM check_ins c WHERE c.partnership_id = p.id
                      AND c.user_id = CASE WHEN p.creator_id = %s
                                           THEN p.partner_id ELSE p.creator_id END
-                     AND c.local_date = app_local_date(now())
+                     AND c.local_date = %s
                ) AS partner_checked,
                EXISTS (
                    SELECT 1 FROM nudges n WHERE n.partnership_id = p.id
                      AND n.from_user = %s
-                     AND n.sent_local_date = app_local_date(now())
+                     AND n.sent_local_date = %s
                ) AS nudge_sent
         FROM partnerships p
         JOIN users creator ON creator.id = p.creator_id
@@ -230,36 +243,66 @@ def _dashboard_data(db, user_id):
         WHERE p.creator_id = %s OR p.partner_id = %s
         ORDER BY p.created_at DESC
         """,
-        (user_id, user_id, user_id, user_id, user_id, user_id),
+        (user_id, user_id, today, user_id, today, user_id, today, user_id, user_id),
     ).fetchall()
     nudges = db.execute(
         "SELECT n.partnership_id, u.username AS sender_name "
         "FROM nudges n JOIN users u ON u.id = n.from_user "
-        "WHERE n.to_user = %s AND n.sent_local_date = app_local_date(now())",
-        (user_id,),
+        "WHERE n.to_user = %s AND n.sent_local_date = %s",
+        (user_id, today),
     ).fetchall()
     nudge_by_partnership = {row["partnership_id"]: row["sender_name"] for row in nudges}
 
     for partnership in partnerships:
         partnership["nudge_from"] = nudge_by_partnership.get(partnership["id"])
+        partnership["debts"] = db.execute(
+            "SELECT debtor.username AS debtor, creditor.username AS creditor, "
+            "l.forfeit_text, count(*) AS total "
+            "FROM ledger l JOIN users debtor ON debtor.id = l.owed_by "
+            "JOIN users creditor ON creditor.id = l.owed_to "
+            "WHERE l.partnership_id = %s AND l.settled_at IS NULL "
+            "GROUP BY debtor.username, creditor.username, l.forfeit_text "
+            "ORDER BY debtor.username, creditor.username",
+            (partnership["id"],),
+        ).fetchall()
+        partnership["provisional"] = False
+        partnership["provisional_hint"] = ""
+        if (partnership["status"] == "active" and
+                today - timedelta(days=1) > db.execute(
+                    "SELECT app_local_date(%s::timestamptz) AS day",
+                    (partnership["activated_at"],),
+                ).fetchone()["day"]):
+            yesterday = today - timedelta(days=1)
+            checked_yesterday = db.execute(
+                "SELECT user_id FROM check_ins "
+                "WHERE partnership_id = %s AND local_date = %s",
+                (partnership["id"], yesterday),
+            ).fetchall()
+            prior_complete = db.execute(
+                "SELECT 1 FROM complete_days "
+                "WHERE partnership_id = %s AND local_date = %s",
+                (partnership["id"], yesterday - timedelta(days=1)),
+            ).fetchone()
+            if len(checked_yesterday) == 1:
+                partnership["provisional"] = True
+                partnership["provisional_hint"] = (
+                    "Missed yesterday. You can still cover it with a save today "
+                    "when saves launch."
+                    if checked_yesterday[0]["user_id"] == user_id else
+                    "Missed yesterday. Your partner can still cover it with a save "
+                    "today when saves launch."
+                )
+            elif not checked_yesterday and prior_complete:
+                partnership["provisional"] = True
+                partnership["provisional_hint"] = (
+                    "Missed yesterday. Neither of you checked in, so no save can cover it."
+                )
         partnership["broken"] = (
             partnership["status"] == "active"
             and partnership["best_streak"] > 0
             and partnership["current_streak"] == 0
+            and not partnership["provisional"]
         )
-        if partnership["broken"]:
-            last_day = db.execute(
-                "SELECT max(local_date) AS day FROM complete_days "
-                "WHERE partnership_id = %s",
-                (partnership["id"],),
-            ).fetchone()["day"]
-            missed_date = (last_day + timedelta(days=1)).isoformat()
-            db.execute(
-                "INSERT INTO events (event_type, partnership_id, payload) "
-                "VALUES ('streak_broken', %s, jsonb_build_object('missed_date', %s::text)) "
-                "ON CONFLICT DO NOTHING",
-                (partnership["id"], missed_date),
-            )
         if partnership["status"] == "pending":
             partnership["state"] = "pending"
             partnership["state_label"] = "Waiting for a friend"
@@ -268,6 +311,10 @@ def _dashboard_data(db, user_id):
             partnership["state"] = "ended"
             partnership["state_label"] = "Ended"
             partnership["state_hint"] = "This goal has ended. Your history is still here."
+        elif partnership["provisional"]:
+            partnership["state"] = "provisional"
+            partnership["state_label"] = "Yesterday is still open"
+            partnership["state_hint"] = partnership["provisional_hint"]
         elif partnership["broken"]:
             partnership["state"] = "broken"
             partnership["state_label"] = "Streak broke"
@@ -297,7 +344,6 @@ def _dashboard_data(db, user_id):
         p["status"] == "ended", p["my_checked"], p["status"] == "pending", -p["id"]
     ))
     open_goals = [p for p in partnerships if p["status"] in ("pending", "active")]
-    today = db.execute("SELECT app_local_date(now()) AS day").fetchone()["day"]
     return {
         "partnerships": partnerships,
         "today": today,

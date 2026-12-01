@@ -8,6 +8,7 @@
   <form method="post" class="stack-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <div class="field"><label for="goal">Your daily goal</label><input id="goal" name="goal" required maxlength="160" value="{{ request.form.get('goal', '') }}" placeholder="Practice SQL for 20 minutes" aria-describedby="goal-help"><small id="goal-help">Try &ldquo;Read 10 pages&rdquo; or &ldquo;Go for a 15-minute walk&rdquo;.</small></div>
+    <div class="field"><label for="forfeit_text">Optional chai stake</label><input id="forfeit_text" name="forfeit_text" maxlength="80" value="{{ request.form.get('forfeit_text', '') }}" placeholder="Whoever misses buys chai" aria-describedby="forfeit-help"><small id="forfeit-help">Your friend must agree when joining. A missed day only creates a debt after a streak of 3 complete days.</small></div>
     {% if request.args.get('ref') %}<input type="hidden" name="ref" value="{{ request.args.get('ref', '') }}">{% endif %}
     <div class="form-note">{{ icon('users') }}<span>Next, you'll get a private link to invite one friend. You can check in while they join.</span></div>
     <button class="button button-full" type="submit">Create goal & get invite {{ icon('arrow') }}</button>

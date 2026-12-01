@@ -1,5 +1,7 @@
 # Shared Streak
 
+M1 of v2 adds optional chai stakes and a private break ledger. Saves, matching, recaps, and nudge experiments are later milestones.
+
 A mobile-friendly Flask and PostgreSQL app for two friends sharing a daily goal. A user can join many partnerships. A shared streak grows only when both members check in on the same Kolkata calendar day.
 
 ![Shared Streak dashboard](docs/ui-preview.png)
@@ -25,13 +27,14 @@ flask --app app run --debug
 
 Open <http://127.0.0.1:5000>. Generate a real secret with `python -c "import secrets; print(secrets.token_hex(32))"` and keep it out of Git. `SESSION_COOKIE_SECURE=false` is only for local HTTP; leave it unset behind HTTPS in production.
 
-## Try v1
+## Try the current build
 
 1. Sign up, create a goal, and copy its invite link.
 2. Open that link in a private browser window and sign up as a second user.
 3. Accept the invite. Both accounts can check in; the streak starts when both check in for the same day.
 4. Before the second user checks in, send a nudge. It appears on their dashboard.
 5. To see the broken-streak state in a test database, leave a full Kolkata day incomplete after a shared streak. The restart button saves today's check-in without deleting history.
+6. To try a chai stake, enter an optional forfeit when creating a goal. Your friend must agree to it when accepting. A debt is recorded only when a streak of at least three complete days breaks, exactly one person misses, and the following-day save window closes. The person owed can mark it settled from the ledger.
 
 ## Data and security
 
@@ -42,20 +45,21 @@ Open <http://127.0.0.1:5000>. Generate a real secret with `python -c "import sec
 - The migration runner applies numbered SQL files once and rejects edits to applied files by checksum.
 - `complete_days` defines days when both members checked in. `streak_stats` uses `local_date - row_number()` to group consecutive dates, then chooses the longest run and the run ending today or yesterday. Today may be incomplete without breaking the streak.
 - Exact check-in timestamps and generated local dates are both stored. `app_timezone()` is the single day-boundary constant. Check-in and nudge uniqueness constraints enforce daily limits. Membership triggers guard writes. Invite acceptance locks its partnership row so only one person can join.
-- “Restart” is today's check-in; it preserves historical data and the best streak. A `streak_broken` event is written when a member next views the dashboard or checks in after a break. Its `missed_date` payload records the missed day; `created_at` records when the break was observed.
+- “Restart” is today's check-in; it preserves historical data and the best streak. M1 writes a `streak_broken` event only after a streak of at least three complete days breaks and the following-day save window closes. `broken_on` is the missed calendar day; `created_at` is when the break was observed. Existing v1 events are marked as using the old rule.
 
-The database connection is opened only for routes that need it and closed after the request. SQL values are passed as parameters to psycopg. See [Architecture](docs/architecture.md) for the schema, route list, streak query explained clause by clause, and analytics events.
+The database connection is opened only for routes that need it and closed after the request. SQL values are passed as parameters to psycopg. See [Architecture](docs/architecture.md) for the v1 schema and streak query, and [M1 chai stakes](docs/m1-chai-stakes.md) for the new ledger rules and constraints.
 
-## Streak tests
+## PostgreSQL tests
 
 Set `TEST_DATABASE_URL` to a disposable PostgreSQL database. The suite creates and removes an isolated schema:
 
 ```powershell
+pip install -r requirements-dev.txt
 $env:TEST_DATABASE_URL = $env:DATABASE_URL
-python -m unittest discover -s tests -v
+python -m pytest -q
 ```
 
-The suite covers the streak edge cases, two-person invite races, solo check-ins while pending, multiple partnerships, CSRF, login throttling, membership checks, nudges, event attribution, and restart behavior.
+The suite covers the streak edge cases, two-person invite races, solo check-ins while pending, multiple partnerships, CSRF, login throttling, membership checks, nudges, event attribution, and M1 ledger rules. `pytest` is a test-only dependency; the existing `unittest` cases run under it.
 
 ## Deploy
 
@@ -68,3 +72,4 @@ Invite links can include `?ref=whatsapp-group-a`. The tag survives login/signup 
 - **Flask:** HTTP routes, Jinja templates, sessions, and Werkzeug password hashing.
 - **psycopg 3 with binary package:** PostgreSQL driver. The binary package makes local setup easier across operating systems.
 - **Gunicorn:** Linux production web server.
+- **pytest (development only):** Runs the real-PostgreSQL test suite; it is not installed by `requirements.txt` in production.

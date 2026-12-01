@@ -5,6 +5,7 @@ import secrets
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -30,10 +31,11 @@ class FlowTests(unittest.TestCase):
         cls.schema = "test_flow_" + secrets.token_hex(6)
         cls.db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(cls.schema)))
         cls.db.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(cls.schema)))
-        for name in ("001_auth.sql", "002_partnerships.sql", "003_auth_limits.sql"):
+        for name in ("001_auth.sql", "002_partnerships.sql", "003_auth_limits.sql",
+                     "004_chai_stakes.sql"):
             cls.db.execute((ROOT / "migrations" / name).read_text(encoding="utf-8"))
         cls.db.execute("CREATE TABLE schema_migrations (version integer PRIMARY KEY)")
-        cls.db.execute("INSERT INTO schema_migrations (version) VALUES (3)")
+        cls.db.execute("INSERT INTO schema_migrations (version) VALUES (4)")
         cls.app = create_app({
             "TESTING": True,
             "SECRET_KEY": "isolated-flow-test-secret",
@@ -70,10 +72,11 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         return username
 
-    def new_goal(self, client, ref="", goal="Study SQL daily"):
+    def new_goal(self, client, ref="", goal="Study SQL daily", forfeit_text=""):
         page = client.get("/goals/new")
         response = client.post("/goals/new", data={
             "csrf_token": self.csrf(page), "goal": goal, "ref": ref,
+            "forfeit_text": forfeit_text,
         })
         self.assertEqual(response.status_code, 302)
         path = response.headers["Location"]
@@ -85,9 +88,46 @@ class FlowTests(unittest.TestCase):
             "SELECT id FROM partnerships WHERE invite_token = %s", (token,)
         ).fetchone()["id"]
 
-    def accept(self, client, path):
+    def accept(self, client, path, agree=False):
         page = client.get(path)
-        return client.post(path + "/accept", data={"csrf_token": self.csrf(page)})
+        proposal = self.db.execute(
+            "SELECT forfeit_text FROM partnerships WHERE invite_token = %s",
+            (path.removeprefix("/invite/"),),
+        ).fetchone()["forfeit_text"]
+        return client.post(path + "/accept", data={
+            "csrf_token": self.csrf(page), "agree_forfeit": "yes" if agree else "",
+            "agreed_forfeit_text": proposal if agree else "",
+        })
+
+    def seed_pair_days(self, partnership_id, complete_offsets, single_offsets=()):
+        users = self.db.execute(
+            "SELECT creator_id, partner_id FROM partnerships WHERE id = %s",
+            (partnership_id,),
+        ).fetchone()
+        self.db.execute(
+            "UPDATE partnerships SET activated_at = "
+            "((app_local_date(now()) - 30) + time '12:00') AT TIME ZONE app_timezone() "
+            "WHERE id = %s", (partnership_id,),
+        )
+        for offset in complete_offsets:
+            for user_id in (users["creator_id"], users["partner_id"]):
+                self.db.execute(
+                    "INSERT INTO check_ins (partnership_id, user_id, checked_in_at) "
+                    "VALUES (%s, %s, ((app_local_date(now()) + %s) + time '12:00') "
+                    "AT TIME ZONE app_timezone())",
+                    (partnership_id, user_id, offset),
+                )
+        for offset, user_id in single_offsets:
+            self.seed_single_day(partnership_id, user_id, offset)
+        return users
+
+    def seed_single_day(self, partnership_id, user_id, offset):
+        self.db.execute(
+            "INSERT INTO check_ins (partnership_id, user_id, checked_in_at) "
+            "VALUES (%s, %s, ((app_local_date(now()) + %s) + time '12:00') "
+            "AT TIME ZONE app_timezone())",
+            (partnership_id, user_id, offset),
+        )
 
     def post_action(self, client, partnership_id, action):
         page = client.get("/dashboard")
@@ -287,16 +327,7 @@ class FlowTests(unittest.TestCase):
         path, token = self.new_goal(self.a)
         self.accept(self.b, path)
         partnership_id = self.partnership_id(token)
-        users = self.db.execute(
-            "SELECT creator_id, partner_id FROM partnerships WHERE id = %s", (partnership_id,)
-        ).fetchone()
-        for user_id in (users["creator_id"], users["partner_id"]):
-            self.db.execute(
-                "INSERT INTO check_ins (partnership_id, user_id, checked_in_at) "
-                "VALUES (%s, %s, ((app_local_date(now()) - 2) + time '12:00') "
-                "AT TIME ZONE app_timezone())",
-                (partnership_id, user_id),
-            )
+        self.seed_pair_days(partnership_id, [-5, -4, -3])
         page = self.a.get("/dashboard")
         self.assertIn(b"state-broken", page.data)
         self.assertIn(f'/partnerships/{partnership_id}/restart'.encode(), page.data)
@@ -319,15 +350,7 @@ class FlowTests(unittest.TestCase):
         self.accept(self.b, path)
         partnership_id = self.partnership_id(token)
         page = self.a.get("/goals/new")
-        users = self.db.execute(
-            "SELECT creator_id, partner_id FROM partnerships WHERE id = %s", (partnership_id,)
-        ).fetchone()
-        for user_id in (users["creator_id"], users["partner_id"]):
-            self.db.execute(
-                "INSERT INTO check_ins (partnership_id, user_id, checked_in_at) "
-                "VALUES (%s, %s, ((app_local_date(now()) - 2) + time '12:00') "
-                "AT TIME ZONE app_timezone())", (partnership_id, user_id),
-            )
+        self.seed_pair_days(partnership_id, [-5, -4, -3])
         response = self.a.post(
             f"/partnerships/{partnership_id}/restart", data={"csrf_token": self.csrf(page)}
         )
@@ -336,6 +359,223 @@ class FlowTests(unittest.TestCase):
             "SELECT count(*) AS total FROM events WHERE partnership_id = %s "
             "AND event_type = 'streak_broken'", (partnership_id,),
         ).fetchone()["total"], 1)
+
+    def test_stake_requires_agreement_and_freezes_on_acceptance(self):
+        self.signup(self.a, "owner")
+        self.signup(self.b, "guest")
+        path, token = self.new_goal(self.a, forfeit_text="Loser buys chai")
+        partnership_id = self.partnership_id(token)
+        self.assertIn(b"Loser buys chai", self.b.get(path).data)
+        self.assertEqual(self.accept(self.b, path).headers["Location"], path)
+        self.assertEqual(self.db.execute(
+            "SELECT status FROM partnerships WHERE id = %s", (partnership_id,),
+        ).fetchone()["status"], "pending")
+        stale_page = self.b.get(path)
+        page = self.a.get(path)
+        response = self.a.post(f"/partnerships/{partnership_id}/forfeit", data={
+            "csrf_token": self.csrf(page), "forfeit_text": "Missed partner buys tea",
+        })
+        self.assertEqual(response.status_code, 302)
+        response = self.b.post(path + "/accept", data={
+            "csrf_token": self.csrf(stale_page), "agree_forfeit": "yes",
+            "agreed_forfeit_text": "Loser buys chai",
+        })
+        self.assertEqual(response.headers["Location"], path)
+        self.assertEqual(self.db.execute(
+            "SELECT status FROM partnerships WHERE id = %s", (partnership_id,),
+        ).fetchone()["status"], "pending")
+        self.assertEqual(self.accept(self.b, path, agree=True).status_code, 302)
+        response = self.a.post(f"/partnerships/{partnership_id}/forfeit", data={
+            "csrf_token": self.csrf(self.a.get("/dashboard")),
+            "forfeit_text": "Changed after consent",
+        })
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(self.db.execute(
+            "SELECT forfeit_text FROM partnerships WHERE id = %s", (partnership_id,),
+        ).fetchone()["forfeit_text"], "Missed partner buys tea")
+        solo_path, solo_token = self.new_goal(self.a, forfeit_text="One chai")
+        solo_id = self.partnership_id(solo_token)
+        self.post_action(self.a, solo_id, "check-in")
+        response = self.a.post(f"/partnerships/{solo_id}/forfeit", data={
+            "csrf_token": self.csrf(self.a.get(solo_path)),
+            "forfeit_text": "Changed after first check-in",
+        })
+        self.assertEqual(response.status_code, 409)
+
+    def test_three_day_breaks_create_one_debt_per_run(self):
+        self.signup(self.a, "owner")
+        self.signup(self.b, "guest")
+        path, token = self.new_goal(self.a, forfeit_text="One chai")
+        self.accept(self.b, path, agree=True)
+        partnership_id = self.partnership_id(token)
+        users = self.seed_pair_days(
+            partnership_id, [-14, -13, -12, -10, -9, -7, -6, -5],
+        )
+        self.seed_single_day(partnership_id, users["creator_id"], -11)
+        self.seed_single_day(partnership_id, users["creator_id"], -8)
+        self.seed_single_day(partnership_id, users["partner_id"], -4)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            pages = list(pool.map(lambda client: client.get("/dashboard"), (self.a, self.b)))
+        self.assertTrue(all(page.status_code == 200 for page in pages))
+        self.a.get("/dashboard")
+        entries = self.db.execute(
+            "SELECT owed_by, owed_to, forfeit_text, broken_on FROM ledger "
+            "WHERE partnership_id = %s ORDER BY broken_on", (partnership_id,),
+        ).fetchall()
+        self.assertEqual(len(entries), 2)
+        self.assertEqual([row["owed_by"] for row in entries],
+                         [users["partner_id"], users["creator_id"]])
+        self.assertEqual([row["forfeit_text"] for row in entries], ["One chai"] * 2)
+        events = self.db.execute(
+            "SELECT broken_on, payload FROM events WHERE partnership_id = %s "
+            "AND event_type = 'streak_broken' ORDER BY broken_on", (partnership_id,),
+        ).fetchall()
+        self.assertEqual([row["broken_on"] for row in events],
+                         [row["broken_on"] for row in entries])
+        self.assertTrue(all(row["payload"]["min_streak_days"] == 3 for row in events))
+
+    def test_short_run_and_both_missing_do_not_create_debt(self):
+        self.signup(self.a, "owner")
+        self.signup(self.b, "guest")
+        path, token = self.new_goal(self.a, forfeit_text="One chai")
+        self.accept(self.b, path, agree=True)
+        partnership_id = self.partnership_id(token)
+        users = self.seed_pair_days(partnership_id, [-8, -7, -5, -4, -3])
+        self.seed_single_day(partnership_id, users["creator_id"], -6)
+        self.a.get("/dashboard")
+        self.assertEqual(self.db.execute(
+            "SELECT count(*) AS total FROM events WHERE partnership_id = %s "
+            "AND event_type = 'streak_broken'", (partnership_id,),
+        ).fetchone()["total"], 1)
+        # A two-day run creates nothing; the later three-day run creates an
+        # event when both miss, but no one owes a forfeit.
+        self.assertEqual(self.db.execute(
+            "SELECT count(*) AS total FROM ledger WHERE partnership_id = %s",
+            (partnership_id,),
+        ).fetchone()["total"], 0)
+
+    def test_provisional_miss_and_ledger_authorization(self):
+        self.signup(self.a, "owner")
+        self.signup(self.b, "guest")
+        self.signup(self.c, "other")
+        path, token = self.new_goal(self.a, forfeit_text="One chai")
+        self.accept(self.b, path, agree=True)
+        partnership_id = self.partnership_id(token)
+        users = self.seed_pair_days(partnership_id, [-5, -4, -3])
+        self.seed_single_day(partnership_id, users["creator_id"], -2)
+        self.seed_single_day(partnership_id, users["creator_id"], -1)
+        page = self.a.get("/dashboard")
+        self.assertIn(b"state-provisional", page.data)
+        self.assertIn(b"Missed yesterday", page.data)
+        self.assertEqual(self.db.execute(
+            "SELECT count(*) AS total FROM ledger WHERE partnership_id = %s",
+            (partnership_id,),
+        ).fetchone()["total"], 1)
+        self.assertEqual(self.c.get(f"/partnerships/{partnership_id}/ledger").status_code, 404)
+        ledger_page = self.a.get(f"/partnerships/{partnership_id}/ledger")
+        self.assertIn(b"One chai", ledger_page.data)
+        entry_id = self.db.execute(
+            "SELECT id FROM ledger WHERE partnership_id = %s", (partnership_id,),
+        ).fetchone()["id"]
+        route = f"/partnerships/{partnership_id}/ledger/{entry_id}/settle"
+        self.assertEqual(self.b.post(route, data={
+            "csrf_token": self.csrf(self.b.get("/dashboard")),
+        }).status_code, 404)
+        self.assertEqual(self.c.post(route, data={
+            "csrf_token": self.csrf(self.c.get("/dashboard")),
+        }).status_code, 404)
+        token = self.csrf(ledger_page)
+        self.assertEqual(self.a.post(route, data={"csrf_token": token}).status_code, 302)
+        self.assertEqual(self.a.post(route, data={"csrf_token": token}).status_code, 302)
+        self.assertEqual(self.db.execute(
+            "SELECT count(*) AS total FROM events WHERE partnership_id = %s "
+            "AND event_type = 'ledger_settled'", (partnership_id,),
+        ).fetchone()["total"], 1)
+
+    def test_provisional_day_has_no_final_break_yet(self):
+        self.signup(self.a, "owner")
+        self.signup(self.b, "guest")
+        path, token = self.new_goal(self.a, forfeit_text="One chai")
+        self.accept(self.b, path, agree=True)
+        partnership_id = self.partnership_id(token)
+        users = self.seed_pair_days(partnership_id, [-4, -3, -2])
+        self.seed_single_day(partnership_id, users["creator_id"], -1)
+        page = self.a.get("/dashboard")
+        self.assertIn(b"state-provisional", page.data)
+        self.assertIn(b"You can still cover it with a save today", page.data)
+        self.assertEqual(self.db.execute(
+            "SELECT count(*) AS total FROM events WHERE partnership_id = %s "
+            "AND event_type = 'streak_broken'", (partnership_id,),
+        ).fetchone()["total"], 0)
+        self.assertEqual(self.db.execute(
+            "SELECT count(*) AS total FROM ledger WHERE partnership_id = %s",
+            (partnership_id,),
+        ).fetchone()["total"], 0)
+
+    def test_no_agreed_stake_logs_break_without_debt(self):
+        self.signup(self.a, "owner")
+        self.signup(self.b, "guest")
+        path, token = self.new_goal(self.a)
+        self.accept(self.b, path)
+        partnership_id = self.partnership_id(token)
+        users = self.seed_pair_days(partnership_id, [-5, -4, -3])
+        self.seed_single_day(partnership_id, users["creator_id"], -2)
+        self.a.get("/dashboard")
+        self.assertEqual(self.db.execute(
+            "SELECT count(*) AS total FROM events WHERE partnership_id = %s "
+            "AND event_type = 'streak_broken'", (partnership_id,),
+        ).fetchone()["total"], 1)
+        self.assertEqual(self.db.execute(
+            "SELECT count(*) AS total FROM ledger WHERE partnership_id = %s",
+            (partnership_id,),
+        ).fetchone()["total"], 0)
+
+    def test_finalization_changes_at_kolkata_midnight(self):
+        from app.stakes import reconcile_breaks
+
+        self.signup(self.a, "owner")
+        self.signup(self.b, "guest")
+        path, token = self.new_goal(self.a, forfeit_text="One chai")
+        self.accept(self.b, path, agree=True)
+        partnership_id = self.partnership_id(token)
+        self.db.execute(
+            "UPDATE partnerships SET activated_at = "
+            "'2026-01-26 12:00+05:30'::timestamptz WHERE id = %s",
+            (partnership_id,),
+        )
+        users = self.db.execute(
+            "SELECT creator_id, partner_id FROM partnerships WHERE id = %s",
+            (partnership_id,),
+        ).fetchone()
+        for day in ("2026-01-27", "2026-01-28", "2026-01-29"):
+            for user_id in users.values():
+                self.db.execute(
+                    "INSERT INTO check_ins (partnership_id, user_id, checked_in_at) "
+                    "VALUES (%s, %s, (%s::date + time '12:00') AT TIME ZONE app_timezone())",
+                    (partnership_id, user_id, day),
+                )
+        self.db.execute(
+            "INSERT INTO check_ins (partnership_id, user_id, checked_in_at) "
+            "VALUES (%s, %s, ('2026-01-30'::date + time '12:00') "
+            "AT TIME ZONE app_timezone())",
+            (partnership_id, users["creator_id"]),
+        )
+        with self.app.app_context():
+            for moment, expected in (
+                ("2026-01-31T23:59:00+05:30", 0),
+                ("2026-02-01T00:01:00+05:30", 1),
+            ):
+                with self.db.transaction():
+                    partnership = self.db.execute(
+                        "SELECT id, creator_id, partner_id, status, activated_at, "
+                        "forfeit_text FROM partnerships WHERE id = %s FOR UPDATE",
+                        (partnership_id,),
+                    ).fetchone()
+                    reconcile_breaks(self.db, partnership, datetime.fromisoformat(moment))
+                self.assertEqual(self.db.execute(
+                    "SELECT count(*) AS total FROM ledger WHERE partnership_id = %s",
+                    (partnership_id,),
+                ).fetchone()["total"], expected)
 
     def test_csrf_login_limit_and_safe_redirect(self):
         username = self.signup(self.a, "owner")

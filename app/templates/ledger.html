@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Chai ledger &middot; Shared Streak{% endblock %}
+{% block content %}
+<div class="focused-layout">
+  <a class="back-link" href="{{ url_for('dashboard') }}">&larr; Back to your goals</a>
+  <section class="form-card ledger-page">
+    <p class="eyebrow">CHAI LEDGER</p>
+    <h1>{{ partnership.goal }}</h1>
+    <p class="muted">A debt is final only after the following-day save window closes. A new debt needs a new streak of at least 3 complete days.</p>
+    {% if entries %}
+      <ul class="ledger-list">
+      {% for entry in entries %}
+        <li><div><strong>{{ entry.debtor }} owes {{ entry.creditor }}</strong><span>{{ entry.forfeit_text }} &middot; missed {{ entry.broken_on.strftime('%d %b %Y') }}</span></div>
+        {% if entry.settled_at %}<span class="ledger-settled">Settled</span>
+        {% elif entry.owed_to == session['user_id'] %}<form method="post" action="{{ url_for('stakes.settle_ledger', partnership_id=partnership.id, entry_id=entry.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-secondary" type="submit">Mark settled</button></form>
+        {% else %}<span class="ledger-open">Open</span>{% endif %}</li>
+      {% endfor %}
+      </ul>
+    {% else %}<p class="ledger-empty">No chai debts for this goal.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

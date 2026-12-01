@@ -44,3 +44,10 @@ No missing core v1 feature was found in this review. The UI and naming were iter
 | Low | The repository and UI say “Shared Streak”; the v2 brief says “PairStreak.” | Decide the public name before v2 UI and deployment polish. |
 
 The open items are choices or launch checks, so M0 leaves them unchanged. They should be resolved in the v2 plan before implementing the dependent features.
+
+## Status after M1
+
+- The two M0 authentication defects remain fixed and covered by tests.
+- M1 adds `events.broken_on`, preserves and labels legacy v1 break events, and documents the lazy detection delay and three-day rule. The no-cron detection delay remains by design.
+- The `pytest` deviation is resolved with a test-only dependency; the PostgreSQL suite runs under pytest.
+- Trusted-proxy configuration, invite-link exposure, signup abuse control, interpretation of link-created/opened events, public naming, and public deployment verification remain open for later milestones or launch decisions.

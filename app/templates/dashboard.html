@@ -30,6 +30,9 @@
   </div>
   {% if p.status == 'pending' %}<div class="invite-box"><p>{{ icon('link') }} Better with your person.</p><span>Share this private invite with one friend.</span>{{ copy_link('invite-' ~ p.id, invite_url(p.invite_token)) }}</div>{% endif %}
   {% if p.nudge_from and not p.my_checked %}<p class="nudge-message">{{ icon('bell') }} {{ p.nudge_from }} nudged you to check in today.</p>{% endif %}
+  {% if p.forfeit_text %}<p class="stake-summary"><strong>Agreed stake:</strong> {{ p.forfeit_text }}</p>{% endif %}
+  {% for debt in p.debts %}<p class="debt-summary"><strong>{{ debt.debtor }} owes {{ debt.creditor }}</strong> {{ debt.total }} &times; {{ debt.forfeit_text }}</p>{% endfor %}
+  {% if p.status != 'pending' %}<a class="ledger-link" href="{{ url_for('stakes.ledger_history', partnership_id=p.id) }}">View chai ledger</a>{% endif %}
   <p class="state-hint">{{ p.state_hint }}</p>
   <div class="card-actions">
     {% if p.status != 'ended' and not p.my_checked %}<form method="post" action="{{ url_for('partnerships.restart' if p.broken else 'partnerships.check_in', partnership_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button" type="submit">{{ icon('check') }} {{ 'Restart today' if p.broken else 'Check in today' }}</button></form>

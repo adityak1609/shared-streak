@@ -124,6 +124,8 @@ progress::-moz-progress-bar { background: var(--lime); }
 .state-badge.waiting,.state-badge.pending { background: #f7f1e5; color: #8a6b36; }
 .state-badge.your-turn { background: #e8efea; color: #36624a; }
 .state-badge.broken { background: #f9e9df; color: #995b3b; }
+.state-badge.provisional { background: #fff1d8; color: #846019; }
+.state-provisional { border-color: #e8d5ab; }
 .goal-card h2 { font-size: 24px; margin: 19px 0 23px; overflow-wrap: anywhere; }
 .streak-stats { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; gap: 12px; }
 .current-streak { display: flex; align-items: center; gap: 8px; }
@@ -144,6 +146,31 @@ progress::-moz-progress-bar { background: var(--lime); }
 .check-label.is-done { color: #5c7937; }
 .state-hint { font-size: 13px; color: #64715e; margin: 17px 0; }
 .state-broken .state-hint { color: #9b6546; }
+.state-provisional .state-hint { color: #846019; }
+.stake-note,.stake-summary,.debt-summary { background: #fff7e9; border: 1px solid #f0dfba; border-radius: 9px; padding: 12px 14px; font-size: 12px; line-height: 1.55; }
+.stake-note { margin-bottom: 20px; }
+.stake-note p { margin: 5px 0; font-size: 15px; }
+.stake-note small { color: #806d4d; }
+.stake-summary,.debt-summary { margin-top: 13px; }
+.debt-summary { background: #f8efdf; }
+.stake-edit { display: grid; gap: 9px; margin: 18px 0; }
+.stake-edit label { font-size: 12px; font-weight: 600; }
+.stake-edit input { min-height: 43px; border: 1px solid #d8dfd1; border-radius: 8px; padding: 10px; }
+.stake-edit .button { justify-self: start; }
+.stake-agreement { display: flex; align-items: center; gap: 9px; margin: 0 0 17px; font-size: 12px; }
+.stake-agreement input { width: 17px; height: 17px; flex: 0 0 auto; }
+.ledger-link { display: inline-block; margin: 13px 0 2px; color: #526e35; font-size: 12px; font-weight: 600; }
+.ledger-page h1 { font-size: 29px; margin: 10px 0; }
+.ledger-page>.muted { font-size: 13px; }
+.ledger-list { list-style: none; padding: 0; margin: 24px 0 0; }
+.ledger-list li { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 17px 0; border-top: 1px solid var(--line); }
+.ledger-list li>div { display: grid; gap: 5px; }
+.ledger-list li strong { font-size: 13px; }
+.ledger-list li span { font-size: 11px; color: var(--muted); }
+.ledger-list .button { font-size: 11px; padding: 9px 12px; }
+.ledger-settled { color: #64813f !important; }
+.ledger-open { color: #9b6546 !important; }
+.ledger-empty { margin: 23px 0 0; font-size: 13px; color: var(--muted); }
 .card-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 2px; }
 .card-actions .button { font-size: 12px; padding: 11px 14px; min-height: 42px; }
 .card-actions .icon { width: 16px; height: 16px; }

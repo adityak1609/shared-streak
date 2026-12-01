@@ -6,16 +6,18 @@
   <section class="invite-card">
     <div class="invite-header"><span class="avatar avatar-large">{{ partnership.creator_name[:1]|upper }}</span><p class="eyebrow">{{ 'YOUR INVITE IS READY' if session.get('user_id') == partnership.creator_id else 'AN INVITE FOR YOU' }}</p><h1>{{ partnership.goal }}</h1><p class="muted">A daily goal with <strong>{{ partnership.creator_name }}</strong>.</p></div>
     <div class="invite-body">
+    {% if partnership.forfeit_text %}<div class="stake-note"><strong>Proposed chai stake</strong><p>{{ partnership.forfeit_text }}</p><small>A debt applies only after a streak of 3 complete days breaks and the save window closes.</small></div>{% endif %}
     {% if partnership.status != 'pending' %}
       {% if session.get('user_id') in [partnership.creator_id, partnership.partner_id] %}<h2>You're in this together.</h2><p>Your goal is ready on the dashboard. Check in when you've done it today.</p>{% else %}<h2>This pair is already complete.</h2><p>Someone has accepted this invite. You can create a goal of your own.</p>{% endif %}
       <a class="button button-full" href="{{ url_for('dashboard') }}">Go to my goals {{ icon('arrow') }}</a>
     {% elif session.get('user_id') == partnership.creator_id %}
       <h2>Choose your teammate.</h2><p>Send this link to one friend. The first person to accept becomes your partner.</p>
+      {% if partnership.no_check_ins %}<form action="{{ url_for('stakes.edit_forfeit', partnership_id=partnership.id) }}" method="post" class="stake-edit"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label for="forfeit_text">Edit the optional stake before your friend joins</label><input id="forfeit_text" name="forfeit_text" maxlength="80" value="{{ partnership.forfeit_text or '' }}" placeholder="Whoever misses buys chai"><button class="button button-secondary" type="submit">Save stake</button></form>{% endif %}
       {{ copy_link('invite-link', invite_url(token)) }}
       <a class="button button-full button-secondary" href="{{ url_for('dashboard') }}">Go to my goals {{ icon('arrow') }}</a>
     {% else %}
       <div class="invite-rules"><p>{{ icon('check') }} One check-in from each of you, every day.</p><p>{{ icon('flame') }} One streak you build together.</p><p>{{ icon('bell') }} A gentle nudge when life gets busy.</p></div>
-      {% if session.get('user_id') %}<form action="{{ url_for('partnerships.accept_invite', token=token) }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-full" type="submit">I'm in - join this goal {{ icon('arrow') }}</button></form>
+      {% if session.get('user_id') %}<form action="{{ url_for('partnerships.accept_invite', token=token) }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if partnership.forfeit_text %}<input type="hidden" name="agreed_forfeit_text" value="{{ partnership.forfeit_text }}"><label class="stake-agreement"><input type="checkbox" name="agree_forfeit" value="yes" required> I agree to this optional stake</label>{% endif %}<button class="button button-full" type="submit">I'm in - join this goal {{ icon('arrow') }}</button></form>
       {% else %}<a class="button button-full" href="{{ url_for('auth.signup', next=request.path) }}">Create account & join {{ icon('arrow') }}</a><p class="form-switch">Already a member? <a href="{{ url_for('auth.login', next=request.path) }}">Log in to join</a></p>{% endif %}
     {% endif %}
     </div>

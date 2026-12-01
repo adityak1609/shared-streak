@@ -25,6 +25,7 @@ def create_app(test_config=None):
         SESSION_COOKIE_SAMESITE="Lax",
         PERMANENT_SESSION_LIFETIME=timedelta(days=7),
         PUBLIC_BASE_URL=os.environ.get("PUBLIC_BASE_URL", "").rstrip("/"),
+        MIN_QUALIFYING_STREAK_DAYS=3,
     )
     if test_config:
         app.config.update(test_config)
@@ -86,9 +87,11 @@ def create_app(test_config=None):
 
     from .auth import bp as auth_bp
     from .partnerships import bp as partnerships_bp
+    from .stakes import bp as stakes_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(partnerships_bp)
+    app.register_blueprint(stakes_bp)
 
     @app.get("/")
     def index():
@@ -116,7 +119,7 @@ def create_app(test_config=None):
             ).fetchone()["version"]
         except DatabaseError:
             return {"status": "database unavailable"}, 503
-        if version is None or version < 3:
+        if version is None or version < 4:
             return {"status": "migration required"}, 503
         return {"status": "ok"}
 
