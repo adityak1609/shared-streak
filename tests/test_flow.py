@@ -6,6 +6,7 @@ import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest.mock import patch
 
 import psycopg
 from psycopg import sql
@@ -112,6 +113,21 @@ class FlowTests(unittest.TestCase):
         self.assertIn("Secure", cookie)
         self.assertIn("HttpOnly", cookie)
         self.assertIn("SameSite=Lax", cookie)
+
+    def test_secure_cookie_environment_values(self):
+        config = {
+            "TESTING": True,
+            "SECRET_KEY": "cookie-env-test-secret",
+            "DATABASE_URL": self.app.config["DATABASE_URL"],
+            "PUBLIC_BASE_URL": "https://streak.example",
+        }
+        with patch.dict(os.environ, {"SESSION_COOKIE_SECURE": "1"}):
+            app = create_app(config)
+            self.assertTrue(app.config["SESSION_COOKIE_SECURE"])
+            self.assertIn("Secure", app.test_client().get("/signup").headers["Set-Cookie"])
+        with patch.dict(os.environ, {"SESSION_COOKIE_SECURE": "invalid"}):
+            with self.assertRaisesRegex(RuntimeError, "SESSION_COOKIE_SECURE"):
+                create_app(config)
 
     def test_pending_solo_check_in_and_multiple_partnerships(self):
         self.signup(self.a, "owner")
@@ -349,6 +365,29 @@ class FlowTests(unittest.TestCase):
         })
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.headers["Location"], "/dashboard")
+
+    def test_malformed_logins_are_rate_limited(self):
+        remote = {"REMOTE_ADDR": "192.0.2.124"}
+        for _ in range(5):
+            page = self.a.get("/login", environ_overrides=remote)
+            response = self.a.post("/login", data={
+                "csrf_token": self.csrf(page),
+                "username": "bad username" + ("x" * 200),
+                "password": "incorrect",
+            }, environ_overrides=remote)
+            self.assertEqual(response.status_code, 401)
+        page = self.a.get("/login", environ_overrides=remote)
+        response = self.a.post("/login", data={
+            "csrf_token": self.csrf(page),
+            "username": "bad username",
+            "password": "incorrect",
+        }, environ_overrides=remote)
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(self.db.execute(
+            "SELECT count(*) AS total FROM login_attempts "
+            "WHERE remote_ip = %s::inet AND username = %s",
+            ("192.0.2.124", "<invalid>"),
+        ).fetchone()["total"], 5)
 
 
 if __name__ == "__main__":

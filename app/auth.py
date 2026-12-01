@@ -93,9 +93,8 @@ def login():
     if request.method == "POST":
         username = request.form.get("username", "").strip().lower()
         password = request.form.get("password", "")
-        if not USERNAME.fullmatch(username) or len(password) > 128:
-            flash("Incorrect username or password.", "error")
-            return render_template("login.html", next_path=next_path), 401
+        valid_input = bool(USERNAME.fullmatch(username)) and len(password) <= 128
+        attempt_username = username if valid_input else "<invalid>"
         try:
             remote_ip = str(ipaddress.ip_address(request.remote_addr or "127.0.0.1"))
         except ValueError:
@@ -114,7 +113,7 @@ def login():
                 "SELECT count(*) AS total FROM login_attempts "
                 "WHERE username = %s AND remote_ip = %s::inet "
                 "AND attempted_at > now() - interval '15 minutes'",
-                (username, remote_ip),
+                (attempt_username, remote_ip),
             ).fetchone()["total"]
             ip_attempts = db.execute(
                 "SELECT count(*) AS total FROM login_attempts "
@@ -126,15 +125,17 @@ def login():
                 flash("Too many attempts. Try again in 15 minutes.", "error")
                 return render_template("login.html", next_path=next_path), 429
 
-            user = db.execute(
-                "SELECT id, password_hash FROM users WHERE username = %s",
-                (username,),
-            ).fetchone()
+            user = None
+            if valid_input:
+                user = db.execute(
+                    "SELECT id, password_hash FROM users WHERE username = %s",
+                    (username,),
+                ).fetchone()
             if not user or not check_password_hash(user["password_hash"], password):
                 db.execute(
                     "INSERT INTO login_attempts (username, remote_ip) "
                     "VALUES (%s, %s::inet)",
-                    (username, remote_ip),
+                    (attempt_username, remote_ip),
                 )
                 flash("Incorrect username or password.", "error")
                 return render_template("login.html", next_path=next_path), 401

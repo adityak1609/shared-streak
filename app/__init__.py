@@ -14,11 +14,13 @@ from .db import close_db, get_db
 
 def create_app(test_config=None):
     app = Flask(__name__)
+    secure_cookie_value = os.environ.get("SESSION_COOKIE_SECURE", "true").strip().lower()
+    if secure_cookie_value not in {"true", "false", "1", "0", "yes", "no", "on", "off"}:
+        raise RuntimeError("SESSION_COOKIE_SECURE must be true/false, 1/0, yes/no, or on/off")
     app.config.update(
         SECRET_KEY=os.environ.get("SECRET_KEY"),
         DATABASE_URL=os.environ.get("DATABASE_URL"),
-        SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE", "true").lower()
-        == "true",
+        SESSION_COOKIE_SECURE=secure_cookie_value in {"true", "1", "yes", "on"},
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         PERMANENT_SESSION_LIFETIME=timedelta(days=7),
