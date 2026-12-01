@@ -11,6 +11,7 @@ from .db import get_db
 from .events import record_event
 from .saves import yesterday_save_state
 from .nudges import TONES
+from .seasons import current_season
 
 
 bp = Blueprint("partnerships", __name__)
@@ -56,7 +57,7 @@ def invite(token):
         "WHERE c.partnership_id = p.id) AS no_check_ins, "
         "u.username AS creator_name FROM partnerships p "
         "JOIN users u ON u.id = p.creator_id "
-        "WHERE p.invite_token = %s AND p.source = 'invite'",
+        "WHERE p.invite_token = %s AND p.source = 'invite' AND p.archived_at IS NULL",
         (token,),
     ).fetchone()
     if not partnership:
@@ -87,7 +88,7 @@ def accept_invite(token):
     with db.transaction():
         partnership = db.execute(
             "SELECT id, creator_id, partner_id, status, ref, forfeit_text FROM partnerships "
-            "WHERE invite_token = %s AND source = 'invite' FOR UPDATE",
+            "WHERE invite_token = %s AND source = 'invite' AND archived_at IS NULL FOR UPDATE",
             (token,),
         ).fetchone()
         if not partnership:
@@ -106,7 +107,7 @@ def accept_invite(token):
             return redirect(url_for("partnerships.invite", token=token))
         db.execute(
             "UPDATE partnerships SET partner_id = %s, status = 'active', "
-            "activated_at = now() WHERE id = %s",
+            "activated_at = clock_timestamp() WHERE id = %s",
             (session["user_id"], partnership["id"]),
         )
         source = session.get("invite_source")
@@ -124,40 +125,58 @@ def accept_invite(token):
 
 
 def member_partnership_for_update(db, partnership_id, user_id):
+    partnership = lock_partnership(db, partnership_id, user_id)
+    if not partnership or partnership["status"] not in ("pending", "active"):
+        abort(404)
+    return partnership
+
+
+def lock_partnership(db, partnership_id, user_id):
     partnership = db.execute(
-        "SELECT id, creator_id, partner_id, status, activated_at, forfeit_text "
+        "SELECT id, creator_id, partner_id, status, activated_at, forfeit_text, season_id "
         "FROM partnerships "
         "WHERE id = %s AND %s IN (creator_id, partner_id) FOR UPDATE",
         (partnership_id, user_id),
     ).fetchone()
-    if not partnership or partnership["status"] not in ("pending", "active"):
-        abort(404)
     return partnership
+
+
+def perform_check_in(db, partnership_id, user_id, *, expected_day=None, active_only=False):
+    """Save today's check-in inside the caller's transaction."""
+    from .stakes import reconcile_breaks
+
+    partnership = lock_partnership(db, partnership_id, user_id)
+    allowed = ("active",) if active_only else ("pending", "active")
+    if not partnership or partnership["status"] not in allowed:
+        return "unavailable"
+    clock = db.execute(
+        "SELECT at, app_local_date(at) AS day FROM (SELECT clock_timestamp() AS at) clock"
+    ).fetchone()
+    if expected_day is not None and expected_day != clock["day"]:
+        return "expired"
+    reconcile_breaks(db, partnership, clock["at"])
+    saved = db.execute(
+        "INSERT INTO check_ins (partnership_id, user_id, checked_in_at) "
+        "VALUES (%s, %s, %s) ON CONFLICT DO NOTHING RETURNING local_date",
+        (partnership_id, user_id, clock["at"]),
+    ).fetchone()
+    if not saved:
+        return "duplicate"
+    record_event(db, "check_in", user_id=user_id, partnership_id=partnership_id,
+                 payload={"local_date": saved["local_date"].isoformat()})
+    return "saved"
 
 
 @bp.post("/partnerships/<int:partnership_id>/restart", endpoint="restart")
 @bp.post("/partnerships/<int:partnership_id>/check-in")
 @login_required
 def check_in(partnership_id):
-    from .stakes import reconcile_breaks
-
     db = get_db()
     with db.transaction():
-        partnership = member_partnership_for_update(db, partnership_id, session["user_id"])
-        action_time = db.execute("SELECT clock_timestamp() AS at").fetchone()["at"]
-        reconcile_breaks(db, partnership, action_time)
-        saved = db.execute(
-            "INSERT INTO check_ins (partnership_id, user_id, checked_in_at) "
-            "VALUES (%s, %s, %s) ON CONFLICT DO NOTHING RETURNING local_date",
-            (partnership_id, session["user_id"], action_time),
-        ).fetchone()
-        if saved:
-            record_event(
-                db, "check_in", user_id=session["user_id"],
-                partnership_id=partnership_id,
-                payload={"local_date": saved["local_date"].isoformat()},
-            )
-    flash("Today's check-in is saved." if saved else "You already checked in today.", "success")
+        result = perform_check_in(db, partnership_id, session["user_id"])
+    if result == "unavailable":
+        abort(404)
+    flash("Today's check-in is saved." if result == "saved" else "You already checked in today.", "success")
     return redirect(url_for("dashboard"))
 
 
@@ -175,6 +194,12 @@ def nudge(partnership_id):
             else partnership["creator_id"]
         )
         action_time = db.execute("SELECT clock_timestamp() AS at").fetchone()["at"]
+        season = db.execute(
+            "SELECT 1 FROM seasons WHERE id = %s AND app_local_date(%s::timestamptz) "
+            "BETWEEN starts_on AND ends_on", (partnership["season_id"], action_time),
+        ).fetchone() if partnership["season_id"] else None
+        if season:
+            abort(409, description="Season nudges are scheduled automatically.")
         checked = db.execute(
             "SELECT 1 FROM check_ins WHERE partnership_id = %s "
             "AND user_id = %s AND local_date = app_local_date(%s::timestamptz)",
@@ -224,33 +249,36 @@ def _dashboard_data(db, user_id, action_time):
         """
         SELECT p.id, p.goal, p.status, p.invite_token, p.creator_id,
                p.partner_id, app_local_date(p.activated_at) AS activated_on, p.forfeit_text,
-               p.source, p.activated_at + interval '48 hours' > now() AS can_leave_match,
+               p.source, p.archived_at, p.season_id, season.ends_on AS season_ends_on,
+               %(day)s BETWEEN season.starts_on AND season.ends_on AS experiment_in_progress,
+               p.activated_at + interval '48 hours' > now() AS can_leave_match,
                s.current_streak, s.best_streak,
-               CASE WHEN p.creator_id = %s THEN partner.username
-                    ELSE creator.username END AS partner_name,
+               CASE WHEN p.creator_id = %(user)s THEN coalesce(partner.username, 'Former member')
+                    ELSE coalesce(creator.username, 'Former member') END AS partner_name,
                EXISTS (
                    SELECT 1 FROM check_ins c WHERE c.partnership_id = p.id
-                     AND c.user_id = %s AND c.local_date = %s
+                     AND c.user_id = %(user)s AND c.local_date = %(day)s
                ) AS my_checked,
                EXISTS (
                    SELECT 1 FROM check_ins c WHERE c.partnership_id = p.id
-                     AND c.user_id = CASE WHEN p.creator_id = %s
+                     AND c.user_id = CASE WHEN p.creator_id = %(user)s
                                           THEN p.partner_id ELSE p.creator_id END
-                     AND c.local_date = %s
+                     AND c.local_date = %(day)s
                ) AS partner_checked,
                EXISTS (
                    SELECT 1 FROM nudges n WHERE n.partnership_id = p.id
-                     AND n.from_user = %s
-                     AND n.sent_local_date = %s
+                     AND n.from_user = %(user)s
+                     AND n.sent_local_date = %(day)s
                ) AS nudge_sent
         FROM partnerships p
-        JOIN users creator ON creator.id = p.creator_id
+        LEFT JOIN users creator ON creator.id = p.creator_id
         LEFT JOIN users partner ON partner.id = p.partner_id
+        LEFT JOIN seasons season ON season.id = p.season_id
         JOIN streak_stats s ON s.partnership_id = p.id
-        WHERE p.creator_id = %s OR p.partner_id = %s
+        WHERE p.creator_id = %(user)s OR p.partner_id = %(user)s
         ORDER BY p.created_at DESC
         """,
-        (user_id, user_id, today, user_id, today, user_id, today, user_id, user_id),
+        {"user": user_id, "day": today},
     ).fetchall()
     nudges = db.execute(
         "SELECT n.partnership_id, u.username AS sender_name, n.tone "
@@ -266,10 +294,11 @@ def _dashboard_data(db, user_id, action_time):
         partnership["nudge_from"] = received["sender_name"] if received else None
         partnership["nudge_message"] = TONES.get(received["tone"]) if received else None
         partnership["debts"] = db.execute(
-            "SELECT debtor.username AS debtor, creditor.username AS creditor, "
+            "SELECT coalesce(debtor.username, 'Former member') AS debtor, "
+            "coalesce(creditor.username, 'Former member') AS creditor, "
             "l.forfeit_text, count(*) AS total "
-            "FROM ledger l JOIN users debtor ON debtor.id = l.owed_by "
-            "JOIN users creditor ON creditor.id = l.owed_to "
+            "FROM ledger l LEFT JOIN users debtor ON debtor.id = l.owed_by "
+            "LEFT JOIN users creditor ON creditor.id = l.owed_to "
             "WHERE l.partnership_id = %s AND l.settled_at IS NULL "
             "GROUP BY debtor.username, creditor.username, l.forfeit_text "
             "ORDER BY debtor.username, creditor.username",
@@ -348,6 +377,7 @@ def _dashboard_data(db, user_id, action_time):
     return {
         "partnerships": partnerships,
         "today": today,
+        "season": current_season(db, today),
         "yesterday": yesterday,
         "goal_count": len(open_goals),
         "checked_count": sum(p["my_checked"] for p in open_goals),

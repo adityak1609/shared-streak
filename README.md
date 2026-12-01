@@ -2,6 +2,8 @@
 
 A mobile-friendly Flask and PostgreSQL app for two people sharing a daily goal. Both check-ins complete an Asia/Kolkata calendar day. A save can cover a day when only one partner checked in. A user can join multiple partnerships.
 
+**v3** adds 30-day seasons, opt-in Telegram check-ins and reminders, a randomized nudge experiment, account deletion, and a workshop analysis notebook. [v3 setup and experiment definitions](docs/v3.md)
+
 ## Run locally
 
 Use Python 3.11 or newer, Docker, and PowerShell:
@@ -22,7 +24,7 @@ flask --app app run --debug
 
 Open <http://127.0.0.1:5000>. Use `127.0.0.1` for the local Docker database so it connects directly to the IPv4 loopback port. Generate a real secret with `python -c "import secrets; print(secrets.token_hex(32))"` and keep it out of Git. Use `SESSION_COOKIE_SECURE=false` for local HTTP only. Leave it unset behind HTTPS in production.
 
-## Try v2
+## Try PairStreak
 
 1. **Invite a friend.** Create a goal and send the invite link. Your friend can sign up and accept in a separate browser session. If you proposed a chai stake, your friend must agree to its terms.
 2. **Check in and nudge.** Check in once per goal per day. If your partner hasn't checked in, you can send one nudge. Its tone is randomly selected and appears on their dashboard.
@@ -30,6 +32,8 @@ Open <http://127.0.0.1:5000>. Use `127.0.0.1` for the local Docker database so i
 4. **Settle a chai stake.** If a run of at least three complete days ends and exactly one partner missed the first incomplete day, a debt becomes final when the save window closes. The person owed can settle it from the ledger. A new debt requires another run of at least three complete days.
 5. **Find a partner.** Set your category and check-in window under Match Me and join the pool. The operator runs matching manually. Either participant can leave the match within 48 hours. [Match Me operator guide](docs/m3-match-me.md)
 6. **Share a recap.** Open Recaps from an active goal to see milestone and completed-week cards. The share page and its downloadable PNG are available via the share link only while both partners approve that card.
+7. **Connect Telegram.** Open Settings to opt in to reminders. You can check in from a reminder or check your goals with `/status`. Disconnect with `/stop` or from Settings.
+8. **Join a season.** New pairs activate into the current season when an operator has scheduled one. At the end, open the season summary from your goal card.
 
 ## Data and security
 
@@ -56,6 +60,8 @@ python -m pytest -q
 
 The suite uses real PostgreSQL for migration, SQL, and route tests. It covers concurrent invitations, break detection, save quota and IST boundaries, matching, recap consent and attribution, nudge assignment, and analytics. pytest is installed only for development.
 
+Install `requirements-analysis.txt` to include verification of the v3 notebook and report code. The v3 tests cover simultaneous ticks, Telegram permission and replay checks, the quiet-hour boundary, midnight outcomes, and account deletion.
+
 ## Deploy
 
 Create a Python web service with the included Procfile and a PostgreSQL database. Set `DATABASE_URL`, a long random `SECRET_KEY`, and `PUBLIC_BASE_URL` to your public HTTPS origin. Leave `SESSION_COOKIE_SECURE` unset to use secure cookies. The start command runs migrations and then starts Gunicorn. Set `/health` as the health check. The [release checks](docs/v2.md#release-checks) cover the host settings to verify before inviting participants.
@@ -78,4 +84,6 @@ Run the five commented queries in [sql/analytics](sql/analytics/) with a Postgre
 - **psycopg 3 with binary package:** PostgreSQL driver. The binary package makes local setup easier across operating systems.
 - **Gunicorn:** Linux production web server.
 - **Pillow:** Renders recap PNGs on the server with a bundled, licensed TrueType font.
+- **httpx:** Makes HTTPS requests to the Telegram Bot API with bounded timeouts.
+- **pandas and matplotlib (analysis only):** Load exports, summarize results, and draw notebook charts.
 - **pytest (development only):** Runs the real-PostgreSQL test suite; it is not installed by `requirements.txt` in production.

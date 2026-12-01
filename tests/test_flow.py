@@ -67,6 +67,7 @@ class FlowTests(unittest.TestCase):
         response = client.post("/signup", data={
             "csrf_token": self.csrf(page), "next": next_path,
             "username": username, "password": "strong-password-123",
+            "acknowledge_notice": "yes",
         })
         self.assertEqual(response.status_code, 302)
         return username

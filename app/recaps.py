@@ -37,7 +37,7 @@ def validated_recap_source(db, requested_ref, source):
     if not row:
         return None
     card = _public_card(db, source["token"])
-    if not card["shared"]:
+    if not card or not card["shared"]:
         return None
     return {"ref": requested_ref, "partnership_id": row["partnership_id"], "recap_id": card["id"]}
 
@@ -158,7 +158,7 @@ def _refresh(db, card):
 def _owned_partnership(db, partnership_id):
     row = db.execute(
         "SELECT id, goal, creator_id, partner_id FROM partnerships "
-        "WHERE id = %s AND %s IN (creator_id, partner_id) FOR UPDATE",
+        "WHERE id = %s AND archived_at IS NULL AND %s IN (creator_id, partner_id) FOR UPDATE",
         (partnership_id, session["user_id"]),
     ).fetchone()
     if not row:
@@ -237,11 +237,15 @@ def consent(partnership_id, card_id):
 def _public_card(db, token):
     row = db.execute("SELECT partnership_id FROM recap_cards WHERE token = %s", (token,)).fetchone()
     if not row:
-        abort(404)
-    db.execute("SELECT id FROM partnerships WHERE id = %s FOR UPDATE", (row["partnership_id"],))
+        return None
+    pair = db.execute(
+        "SELECT id FROM partnerships WHERE id = %s AND archived_at IS NULL FOR UPDATE",
+        (row["partnership_id"],),
+    ).fetchone()
+    if not pair:
+        return None
     card = db.execute("SELECT * FROM recap_cards WHERE token = %s FOR UPDATE", (token,)).fetchone()
-    card = _refresh(db, card)
-    return card
+    return _refresh(db, card) if card else None
 
 
 def _share_url(card):
@@ -254,7 +258,7 @@ def public(token):
     db = get_db()
     with db.transaction():
         card = _public_card(db, token)
-        if card["shared"]:
+        if card and card["shared"]:
             ref = f"recap_{card['partnership_id']}"
             if request.method == "GET":
                 session["recap_source"] = {"token": token, "ref": ref}
@@ -270,7 +274,7 @@ def png(token):
     db = get_db()
     with db.transaction():
         card = _public_card(db, token)
-        if card["shared"]:
+        if card and card["shared"]:
             image = render_png(card)
             return send_file(io.BytesIO(image), mimetype="image/png", max_age=0,
                              download_name=f"pairstreak-{card['kind']}.png")

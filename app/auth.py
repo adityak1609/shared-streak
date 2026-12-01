@@ -38,6 +38,9 @@ def login_required(view):
     def wrapped(*args, **kwargs):
         if "user_id" not in session:
             return redirect(url_for("auth.login"))
+        if not get_db().execute("SELECT 1 FROM users WHERE id = %s", (session["user_id"],)).fetchone():
+            session.clear()
+            return redirect(url_for("auth.login"))
         return view(*args, **kwargs)
 
     return wrapped
@@ -56,6 +59,8 @@ def signup():
             flash("Use 3–30 lowercase letters, numbers, or underscores.", "error")
         elif not 8 <= len(password) <= 128:
             flash("Use a password between 8 and 128 characters.", "error")
+        elif request.form.get("acknowledge_notice") != "yes":
+            flash("Please read and acknowledge the data notice.", "error")
         else:
             db = get_db()
             try:
@@ -64,7 +69,7 @@ def signup():
                     if next_path:
                         invitation = db.execute(
                             "SELECT id, ref FROM partnerships "
-                            "WHERE invite_token = %s AND source = 'invite'",
+                            "WHERE invite_token = %s AND source = 'invite' AND archived_at IS NULL",
                             (next_path.removeprefix("/invite/"),),
                         ).fetchone()
                     source = session.get("invite_source")
@@ -78,8 +83,8 @@ def signup():
                     )
                     source_ref = recap["ref"] if recap else invite_ref
                     user = db.execute(
-                        "INSERT INTO users (username, password_hash, signup_ref) "
-                        "VALUES (%s, %s, %s) RETURNING id",
+                        "INSERT INTO users (username, password_hash, signup_ref, data_notice_acknowledged_at) "
+                        "VALUES (%s, %s, %s, clock_timestamp()) RETURNING id",
                         (username, generate_password_hash(password), source_ref),
                     ).fetchone()
                     attribution = {"ref": source_ref} if invitation or recap else {}

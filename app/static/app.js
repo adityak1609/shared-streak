@@ -37,9 +37,9 @@ document.querySelectorAll("[data-password-toggle]").forEach((button) => {
 });
 
 document.querySelectorAll("form").forEach((form) => {
-  form.addEventListener("submit", () => {
-    const button = form.querySelector('button[type="submit"]');
-    if (button) button.disabled = true;
+  form.addEventListener("submit", (event) => {
+    // A named submit button must remain enabled until its value is serialized.
+    if (event.submitter) setTimeout(() => { event.submitter.disabled = true; }, 0);
   });
 });
 window.addEventListener("pageshow", () => {

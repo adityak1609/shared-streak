@@ -5,3 +5,5 @@ __pycache__/
 .env
 .coverage
 tmp/
+analysis/data/
+analysis/.ipynb_checkpoints/

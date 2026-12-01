@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Account &middot; PairStreak{% endblock %}
+{% block content %}
+<div class="focused-layout">
+  <a class="back-link" href="{{ url_for('dashboard') }}">&larr; My goals</a>
+  <section class="form-card">
+    <p class="eyebrow">SETTINGS</p>
+    <h1>Your account</h1>
+    <p class="settings-link"><a href="{{ url_for('telegram.settings') }}">Telegram reminders and nudges</a></p>
+    <h2>Delete my account and data</h2>
+    <p class="muted">This removes your account, check-ins, Telegram link, and shareable recaps. Your shared goals end. Your partner keeps their check-ins and the dates you completed together.</p>
+    <form method="post" action="{{ url_for('accounts.delete') }}" class="stack-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field"><label for="delete-password">Confirm your password</label><input id="delete-password" name="password" type="password" autocomplete="current-password" required maxlength="128"></div>
+      <label class="match-opt-in"><input type="checkbox" name="confirm_delete" value="yes" required> I understand this cannot be undone.</label>
+      <button class="button button-danger" type="submit">Delete my account</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

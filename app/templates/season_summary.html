@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Season summary &middot; PairStreak{% endblock %}
+{% block content %}
+<div class="focused-layout">
+  <a class="back-link" href="{{ url_for('dashboard') }}">&larr; My goals</a>
+  <section class="form-card">
+    <p class="eyebrow">{{ pair.name }}</p>
+    <h1>{{ pair.goal }}</h1>
+    <p class="muted">{{ pair.starts_on.strftime('%d %b %Y') }} to {{ pair.ends_on.strftime('%d %b %Y') }} (IST)</p>
+    {% if not final %}<p class="notice" role="status">The last day's save window is open. These totals are provisional.</p>{% endif %}
+    <dl class="season-metrics">
+      <div><dt>Final streak</dt><dd>{{ metrics.final_streak }} <small>days</small></dd></div>
+      <div><dt>Best streak</dt><dd>{{ metrics.best_streak }} <small>days</small></dd></div>
+      <div><dt>Check-ins</dt><dd>{{ metrics.check_ins }}</dd></div>
+      <div><dt>Chai ledger</dt><dd>{{ metrics.open_debts }} <small>open</small> · {{ metrics.settled_debts }} <small>settled</small></dd></div>
+    </dl>
+    <p class="muted">The final streak ends on the last day of the season. Check-ins count the entries still in the pair's history.</p>
+    {% if pair.forfeit_text %}<a class="button button-secondary" href="{{ url_for('stakes.ledger_history', partnership_id=pair.id) }}">Chai ledger</a>{% endif %}
+  </section>
+</div>
+{% endblock %}

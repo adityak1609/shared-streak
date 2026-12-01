@@ -10,6 +10,7 @@
     {% if recap_ref %}<input type="hidden" name="recap_ref" value="{{ recap_ref }}">{% endif %}
     <div class="field"><label for="username">Username</label><input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="30" pattern="[A-Za-z0-9_]+" value="{{ request.form.get('username', '') }}" placeholder="e.g. aditya" aria-describedby="username-help"><small id="username-help">3-30 letters, numbers, or underscores.</small></div>
     <div class="field"><label for="password">Password</label><div class="password-field"><input id="password" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="At least 8 characters"><button type="button" data-password-toggle="password" aria-pressed="false">Show</button></div></div>
+    {% include "_data_notice.html" %}
     <button class="button button-full" type="submit">Create account {{ icon('arrow') }}</button>
   </form><p class="form-switch">Already have an account? <a href="{{ url_for('auth.login', next=next_path) }}">Log in</a></p>
   </section>

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Telegram &middot; PairStreak{% endblock %}
+{% block content %}
+<div class="focused-layout">
+  <a class="back-link" href="{{ url_for('dashboard') }}">&larr; My goals</a>
+  <section class="form-card">
+    <p class="eyebrow">SETTINGS</p>
+    <h1>Telegram</h1>
+    <p class="muted">Get a daily check-in reminder and occasional season nudges. Send <code>/status</code> to see your shared goals or <code>/stop</code> to disconnect.</p>
+    {% if link and link.active %}
+      <p class="notice success" role="status">Connected</p>
+    {% elif link %}
+      <p class="notice" role="status">Delivery paused. Unblock the bot in Telegram and reconnect to resume.</p>
+    {% endif %}
+    {% if link_url %}
+      <p class="notice" role="status">Your link works once and expires in 15 minutes. Open it in your own Telegram account and tap Start.</p>
+      <a class="button button-full" rel="noreferrer" href="{{ link_url }}">Open Telegram</a>
+    {% elif configured and not (link and link.active) %}
+      <form class="stack-form" method="post" action="{{ url_for('telegram.issue_link') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {% if not acknowledged %}{% include "_data_notice.html" %}{% endif %}
+        <button class="button button-full" type="submit">Generate my connection link</button>
+      </form>
+    {% elif not configured %}
+      <p class="notice">Telegram is unavailable on this deployment.</p>
+    {% endif %}
+    <p class="settings-link"><a href="{{ url_for('matching.settings') }}">Set your preferred check-in time</a></p>
+    {% if link or link_url %}
+      <form method="post" action="{{ url_for('telegram.unlink_web') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="button button-secondary" type="submit">{{ 'Disconnect Telegram' if link else 'Cancel connection link' }}</button>
+      </form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -106,7 +106,7 @@ def ledger_history(partnership_id):
     db = get_db()
     with db.transaction():
         partnership = db.execute(
-            "SELECT id, goal, status, activated_at, creator_id, partner_id, forfeit_text "
+            "SELECT id, goal, status, activated_at, creator_id, partner_id, forfeit_text, archived_at "
             "FROM partnerships WHERE id = %s AND %s IN (creator_id, partner_id) FOR UPDATE",
             (partnership_id, session["user_id"]),
         ).fetchone()
@@ -117,9 +117,10 @@ def ledger_history(partnership_id):
             reconcile_breaks(db, partnership, action_time)
         entries = db.execute(
             "SELECT l.id, l.broken_on, l.forfeit_text, l.owed_to, l.settled_at, "
-            "debtor.username AS debtor, creditor.username AS creditor "
-            "FROM ledger l JOIN users debtor ON debtor.id = l.owed_by "
-            "JOIN users creditor ON creditor.id = l.owed_to "
+            "coalesce(debtor.username, 'Former member') AS debtor, "
+            "coalesce(creditor.username, 'Former member') AS creditor "
+            "FROM ledger l LEFT JOIN users debtor ON debtor.id = l.owed_by "
+            "LEFT JOIN users creditor ON creditor.id = l.owed_to "
             "WHERE l.partnership_id = %s ORDER BY l.broken_on DESC, l.id DESC",
             (partnership_id,),
         ).fetchall()
@@ -133,7 +134,7 @@ def settle_ledger(partnership_id, entry_id):
     with db.transaction():
         partnership = db.execute(
             "SELECT id FROM partnerships WHERE id = %s "
-            "AND %s IN (creator_id, partner_id) FOR UPDATE",
+            "AND archived_at IS NULL AND %s IN (creator_id, partner_id) FOR UPDATE",
             (partnership_id, session["user_id"]),
         ).fetchone()
         if not partnership:

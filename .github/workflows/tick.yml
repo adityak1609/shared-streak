@@ -1,0 +1,33 @@
+name: PairStreak tick
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      APP_URL: ${{ secrets.PAIRSTREAK_APP_URL }}
+      TICK_TOKEN: ${{ secrets.PAIRSTREAK_TICK_TOKEN }}
+    steps:
+      - name: Call the scheduler
+        shell: bash
+        run: |
+          if [[ -z "$APP_URL" || -z "$TICK_TOKEN" ]]; then
+            echo "Scheduler is idle. Set PAIRSTREAK_APP_URL and PAIRSTREAK_TICK_TOKEN to activate it."
+            exit 0
+          fi
+          if [[ "$APP_URL" != https://* ]]; then
+            echo "PAIRSTREAK_APP_URL must use HTTPS."
+            exit 1
+          fi
+          curl --fail --silent --show-error --output /dev/null \
+            --proto '=https' --connect-timeout 10 --max-time 45 \
+            --retry 2 --retry-max-time 95 \
+            --request POST --header "Authorization: Bearer $TICK_TOKEN" \
+            "${APP_URL%/}/internal/tick"

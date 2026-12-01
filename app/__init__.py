@@ -12,8 +12,16 @@ from psycopg import Error as DatabaseError
 from .db import close_db, get_db
 
 
+class PairStreakApp(Flask):
+    def log_exception(self, exc_info):
+        # Database errors and bearer-link paths can contain user data.
+        error_type = exc_info[0]
+        self.logger.error("Request failed: method=%s endpoint=%s error=%s", request.method,
+                          request.endpoint or "unknown", error_type.__name__ if error_type else "unknown")
+
+
 def create_app(test_config=None):
-    app = Flask(__name__)
+    app = PairStreakApp(__name__)
     secure_cookie_value = os.environ.get("SESSION_COOKIE_SECURE", "true").strip().lower()
     if secure_cookie_value not in {"true", "false", "1", "0", "yes", "no", "on", "off"}:
         raise RuntimeError("SESSION_COOKIE_SECURE must be true/false, 1/0, yes/no, or on/off")
@@ -26,6 +34,10 @@ def create_app(test_config=None):
         PERMANENT_SESSION_LIFETIME=timedelta(days=7),
         PUBLIC_BASE_URL=os.environ.get("PUBLIC_BASE_URL", "").rstrip("/"),
         MIN_QUALIFYING_STREAK_DAYS=3,
+        TICK_TOKEN=os.environ.get("TICK_TOKEN", ""),
+        TELEGRAM_BOT_USERNAME=os.environ.get("TELEGRAM_BOT_USERNAME", ""),
+        TELEGRAM_BOT_TOKEN=os.environ.get("TELEGRAM_BOT_TOKEN", ""),
+        TELEGRAM_WEBHOOK_SECRET=os.environ.get("TELEGRAM_WEBHOOK_SECRET", ""),
     )
     if test_config:
         app.config.update(test_config)
@@ -57,6 +69,8 @@ def create_app(test_config=None):
 
     @app.before_request
     def check_csrf():
+        if request.endpoint in {"internal.tick", "telegram.webhook"}:
+            return
         if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
             expected = session.get("csrf_token", "")
             supplied = request.form.get("csrf_token", "")
@@ -85,19 +99,27 @@ def create_app(test_config=None):
             "error.html", code=500, message="Something went wrong. Please try again."
         ), 500
 
-    from .auth import bp as auth_bp
+    from .accounts import bp as accounts_bp
+    from .auth import bp as auth_bp, login_required
+    from .internal import bp as internal_bp
     from .matching import bp as matching_bp
     from .partnerships import bp as partnerships_bp
     from .recaps import bp as recaps_bp
     from .saves import bp as saves_bp
+    from .seasons import bp as seasons_bp
     from .stakes import bp as stakes_bp
+    from .telegram import bp as telegram_bp
 
+    app.register_blueprint(accounts_bp)
     app.register_blueprint(auth_bp)
+    app.register_blueprint(internal_bp)
     app.register_blueprint(matching_bp)
     app.register_blueprint(partnerships_bp)
     app.register_blueprint(recaps_bp)
     app.register_blueprint(saves_bp)
+    app.register_blueprint(seasons_bp)
     app.register_blueprint(stakes_bp)
+    app.register_blueprint(telegram_bp)
 
     @app.get("/")
     def index():
@@ -106,9 +128,8 @@ def create_app(test_config=None):
         return render_template("index.html")
 
     @app.get("/dashboard")
+    @login_required
     def dashboard():
-        if "user_id" not in session:
-            return redirect(url_for("auth.login"))
         from .partnerships import dashboard_data
 
         data = dashboard_data(session["user_id"])
@@ -125,7 +146,7 @@ def create_app(test_config=None):
             ).fetchone()["version"]
         except DatabaseError:
             return {"status": "database unavailable"}, 503
-        if version is None or version < 8:
+        if version is None or version < 12:
             return {"status": "migration required"}, 503
         return {"status": "ok"}
 

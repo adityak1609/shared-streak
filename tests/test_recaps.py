@@ -175,7 +175,8 @@ def test_signup_attribution_requires_visited_live_shared_card(env):
     csrf = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
     assert f'name="recap_ref" value="{ref}"'.encode() in page.data
     response = visitor.post("/signup", data={"csrf_token": csrf, "recap_ref": ref,
-                                             "username": "newarrival", "password": "password123"})
+                                             "username": "newarrival", "password": "password123",
+                                             "acknowledge_notice": "yes"})
     assert response.status_code == 302
     assert db.execute("SELECT signup_ref FROM users WHERE username='newarrival'").fetchone()["signup_ref"] == ref
     signup = db.execute("SELECT payload FROM events e JOIN users u ON u.id=e.user_id "

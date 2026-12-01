@@ -6,6 +6,12 @@
   <div><p class="eyebrow">YOUR DAILY CHECK-IN</p><h1>A little progress,<br class="mobile-break"> together.</h1><p class="muted">Hi, {{ username }}. Make room for what matters today.</p></div>
   <a class="button" href="{{ url_for('partnerships.new_goal') }}">{{ icon('plus') }} New goal</a>
 </section>
+{% if season %}
+  <aside class="season-banner" aria-label="Current season">
+    <div><span class="eyebrow">SEASON IN PROGRESS</span><strong>{{ season.name }}</strong></div>
+    <span>Day {{ season.day_number }} of 30</span>
+  </aside>
+{% endif %}
 <section class="daily-overview" aria-label="Today's progress">
   <div class="daily-main"><div class="overview-top"><span>{{ icon('calendar') }} {{ today.strftime('%A') }}, {{ today.day }} {{ today.strftime('%B') }}</span><span class="timezone-label">INDIA TIME</span></div>
     <div class="daily-count"><strong>{{ checked_count }}<span> / {{ goal_count }}</span></strong><p>{{ 'All your check-ins are in. Nicely done.' if goal_count and checked_count == goal_count else 'Your check-ins today' }}</p></div>
@@ -44,8 +50,9 @@
   {% for debt in p.debts %}<p class="debt-summary"><strong>{{ debt.debtor }} owes {{ debt.creditor }}</strong> {{ debt.total }} &times; {{ debt.forfeit_text }}</p>{% endfor %}
   {% if p.status != 'pending' %}
     <div class="goal-tools">
-      {% if p.forfeit_text %}<a class="ledger-link" href="{{ url_for('stakes.ledger_history', partnership_id=p.id) }}">Chai ledger</a>{% endif %}
-      <a class="ledger-link" href="{{ url_for('recaps.history', partnership_id=p.id) }}">Recaps</a>
+      {% if p.forfeit_text or p.archived_at %}<a class="ledger-link" href="{{ url_for('stakes.ledger_history', partnership_id=p.id) }}">Chai ledger</a>{% endif %}
+      {% if not p.archived_at %}<a class="ledger-link" href="{{ url_for('recaps.history', partnership_id=p.id) }}">Recaps</a>{% endif %}
+      {% if p.season_id and today > p.season_ends_on %}<a class="ledger-link" href="{{ url_for('seasons.summary', partnership_id=p.id) }}">Season summary</a>{% endif %}
     </div>
   {% endif %}
   {% if p.source == 'match' and p.status == 'active' and p.can_leave_match %}
@@ -73,7 +80,7 @@
   <div class="card-actions">
     {% if not p.my_checked %}<form method="post" action="{{ url_for('partnerships.restart' if p.broken else 'partnerships.check_in', partnership_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button" type="submit">{{ icon('check') }} {{ 'Restart today' if p.broken else 'Check in today' }}</button></form>
     {% else %}<div class="saved-check">{{ icon('check') }} You're done for today</div>{% endif %}
-    {% if p.status == 'active' and not p.partner_checked %}
+    {% if p.status == 'active' and not p.partner_checked and not p.experiment_in_progress %}
       {% if p.nudge_sent %}<span class="nudge-sent">{{ icon('bell') }} Nudge sent</span>
       {% else %}<form method="post" action="{{ url_for('partnerships.nudge', partnership_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-secondary" type="submit">{{ icon('bell') }} Send a nudge</button></form>{% endif %}
     {% endif %}
