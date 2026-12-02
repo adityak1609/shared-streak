@@ -1,13 +1,17 @@
 {% extends "base.html" %}
+{% from "macros.html" import icon %}
 {% block title %}Account &middot; PairStreak{% endblock %}
 {% block content %}
 <div class="focused-layout">
   <a class="back-link" href="{{ url_for('dashboard') }}">&larr; My goals</a>
   <section class="form-card">
-    <p class="eyebrow">SETTINGS</p>
+    <p class="eyebrow">Settings</p>
     <h1>Your account</h1>
-    <p class="settings-link"><a href="{{ url_for('telegram.settings') }}">Telegram reminders and nudges</a></p>
-    <h2>Delete my account and data</h2>
+    <p class="muted">Signed in as <strong>{{ session.username }}</strong></p>
+    <a class="settings-row" href="{{ url_for('telegram.settings') }}">{{ icon('bell') }}<span><strong>Telegram reminders and nudges</strong><small>Manage your connection and delivery settings.</small></span>{{ icon('arrow') }}</a>
+    <form action="{{ url_for('auth.logout') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-secondary" type="submit">Log out</button></form>
+    <details class="fold account-delete"{{ ' open' if request.args.get('section') == 'delete' }}>
+    <summary>Delete my account and data</summary>
     <p class="muted">This removes your account, check-ins, Telegram link, and shareable recaps. Your shared goals end. Your partner keeps their check-ins and the dates you completed together.</p>
     <form method="post" action="{{ url_for('accounts.delete') }}" class="stack-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -15,6 +19,7 @@
       <label class="match-opt-in"><input type="checkbox" name="confirm_delete" value="yes" required> I understand this cannot be undone.</label>
       <button class="button button-danger" type="submit">Delete my account</button>
     </form>
+    </details>
   </section>
 </div>
 {% endblock %}

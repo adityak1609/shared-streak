@@ -371,10 +371,20 @@ def _dashboard_data(db, user_id, action_time):
             partnership["state_hint"] = "Your shared day starts when you both check in."
 
     partnerships.sort(key=lambda p: (
-        p["status"] == "ended", p["my_checked"], p["status"] == "pending", -p["id"]
+        p["status"] == "ended", not p["can_save_yesterday"], p["my_checked"], p["status"] == "pending", -p["id"]
     ))
     open_goals = [p for p in partnerships if p["status"] in ("pending", "active")]
+    week_start = today - timedelta(days=6)
+    activity_days = {
+        row["local_date"] for row in db.execute(
+            "SELECT DISTINCT local_date FROM check_ins "
+            "WHERE user_id = %s AND local_date BETWEEN %s AND %s",
+            (user_id, week_start, today),
+        )
+    }
+    week = [week_start + timedelta(days=offset) for offset in range(7)]
     return {
+        "activity_week": [(day, day in activity_days) for day in week],
         "partnerships": partnerships,
         "today": today,
         "season": current_season(db, today),

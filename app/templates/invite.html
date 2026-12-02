@@ -14,8 +14,8 @@
       <a class="button button-full" href="{{ url_for('dashboard') }}">Go to my goals {{ icon('arrow') }}</a>
     {% elif session.get('user_id') == partnership.creator_id %}
       <h2>Choose your teammate.</h2><p>Send this link to one friend. The first person to accept becomes your partner.</p>
-      {% if partnership.no_check_ins %}<form action="{{ url_for('stakes.edit_forfeit', partnership_id=partnership.id) }}" method="post" class="stake-edit"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label for="forfeit_text">Edit the optional stake before your friend joins</label><input id="forfeit_text" name="forfeit_text" maxlength="80" value="{{ partnership.forfeit_text or '' }}" placeholder="Whoever misses buys chai"><button class="button button-secondary" type="submit">Save stake</button></form>{% endif %}
       {{ copy_link('invite-link', invite_url(token)) }}
+      {% if partnership.no_check_ins %}<details class="fold"><summary>Edit optional chai stake</summary><form action="{{ url_for('stakes.edit_forfeit', partnership_id=partnership.id) }}" method="post" class="stake-edit"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label for="forfeit_text">Edit the optional stake before your friend joins</label><input id="forfeit_text" name="forfeit_text" maxlength="80" value="{{ partnership.forfeit_text or '' }}" placeholder="Whoever misses buys chai"><button class="button button-secondary" type="submit">Save stake</button></form></details>{% endif %}
       <a class="button button-full button-secondary" href="{{ url_for('dashboard') }}">Go to my goals {{ icon('arrow') }}</a>
     {% else %}
       <div class="invite-rules"><p>{{ icon('check') }} One check-in from each of you, every day.</p><p>{{ icon('flame') }} One streak you build together.</p><p>{{ icon('bell') }} A gentle nudge when life gets busy.</p></div>

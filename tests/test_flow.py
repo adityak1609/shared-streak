@@ -136,6 +136,20 @@ class FlowTests(unittest.TestCase):
             data={"csrf_token": self.csrf(page)},
         )
 
+    def test_dashboard_week_and_remaining_filter(self):
+        self.signup(self.a, "reader")
+        _, first_token = self.new_goal(self.a, goal="Read 10 pages")
+        self.new_goal(self.a, goal="Walk outside")
+        first_id = self.partnership_id(first_token)
+        self.post_action(self.a, first_id, "check-in")
+        page = self.a.get("/dashboard")
+        self.assertIn(b'class="marked today"', page.data)
+        self.assertNotIn(b"Former member", page.data)
+        remaining = self.a.get("/dashboard?view=todo")
+        self.assertIn(b"Walk outside", remaining.data)
+        self.assertNotIn(b"Read 10 pages", remaining.data)
+        self.assertIn(b"Read 10 pages", self.a.get("/dashboard?view=unknown").data)
+
     def test_health_and_public_invite_origin(self):
         self.assertEqual(self.a.get("/health").status_code, 200)
         self.signup(self.a, "owner")

@@ -12,17 +12,21 @@
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
-  <header class="site-header"><div class="header-inner">
+  <header class="site-header"><div class="header-inner{{ ' signed-in' if session.get('user_id') }}">
     <a class="brand" href="{{ url_for('index') }}" aria-label="PairStreak home"><span class="brand-mark" aria-hidden="true"><i></i><i></i></span><span>pair<span class="brand-light">streak</span><span class="brand-dot">.</span></span></a>
     <nav class="header-nav" aria-label="Main navigation">
     {% if session.get('user_id') %}
-      <a class="nav-link" href="{{ url_for('dashboard') }}">My goals</a>
-      <a class="nav-link" href="{{ url_for('matching.settings') }}">Match Me</a>
-      <a class="nav-link" href="{{ url_for('accounts.settings') }}">Settings</a>
-      <form action="{{ url_for('auth.logout') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="text-button" type="submit">Log out</button></form>
+      {% for endpoint, label, glyph, active in [
+        ('dashboard', 'My goals', 'calendar', request.endpoint == 'dashboard' or request.blueprint in ['partnerships','stakes','seasons','recaps','saves']),
+        ('matching.settings', 'Match Me', 'users', request.blueprint == 'matching'),
+        ('accounts.settings', 'Settings', 'settings', request.blueprint in ['accounts','telegram'])
+      ] %}
+        <a class="nav-link" href="{{ url_for(endpoint) }}"{% if active %} aria-current="{{ 'page' if request.endpoint == endpoint else 'location' }}"{% endif %}>{{ icon(glyph) }} {{ label }}</a>
+      {% endfor %}
     {% else %}
-      <a class="nav-link" href="{{ url_for('auth.login') }}">Log in</a>
-      <a class="button button-small" href="{{ url_for('auth.signup') }}">Get started {{ icon('arrow') }}</a>
+      {% set invite_next = request.path if request.endpoint == 'partnerships.invite' else next_path|default(none) %}
+      <a class="nav-link" href="{{ url_for('auth.login', next=invite_next or none) }}">Log in</a>
+      <a class="button button-small" href="{{ url_for('auth.signup', next=invite_next or none, ref=recap_ref|default(none) or none) }}">Get started {{ icon('arrow') }}</a>
     {% endif %}
     </nav>
   </div></header>
@@ -30,7 +34,11 @@
     {% for category, message in get_flashed_messages(with_categories=true) %}<div class="notice {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</div>{% endfor %}
     {% block content %}{% endblock %}
   </main>
-  <footer class="site-footer"><span>One goal. Two people. A little progress every day.</span><span>Days reset at midnight in India.</span></footer>
+  <footer class="site-footer"><span>PairStreak</span>
+    {% if session.get('user_id') and request.endpoint != 'accounts.settings' %}
+      <form action="{{ url_for('auth.logout') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="text-button" type="submit">Log out</button></form>
+    {% endif %}
+    <span>Check-ins reset at midnight IST.</span></footer>
   <div id="copy-status" class="sr-only" role="status" aria-live="polite"></div>
 </body>
 </html>

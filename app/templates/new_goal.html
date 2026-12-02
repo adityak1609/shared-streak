@@ -4,11 +4,11 @@
 {% block content %}
 <div class="focused-layout">
   <a class="back-link" href="{{ url_for('dashboard') }}">&larr; Back to your goals</a>
-  <section class="form-card goal-form"><span class="empty-icon">{{ icon('plus') }}</span><p class="eyebrow">A SMALL PROMISE, EVERY DAY</p><h1>What will you<br>show up for?</h1><p class="muted">Keep it simple and specific. Something you can do even on a busy day.</p>
+  <section class="form-card goal-form"><h1>Start a daily goal</h1><p class="muted">Keep it simple and specific. Something you can do even on a busy day.</p>
   <form method="post" class="stack-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <div class="field"><label for="goal">Your daily goal</label><input id="goal" name="goal" required maxlength="160" value="{{ request.form.get('goal', '') }}" placeholder="Practice SQL for 20 minutes" aria-describedby="goal-help"><small id="goal-help">Try &ldquo;Read 10 pages&rdquo; or &ldquo;Go for a 15-minute walk&rdquo;.</small></div>
-    <div class="field"><label for="forfeit_text">Optional chai stake</label><input id="forfeit_text" name="forfeit_text" maxlength="80" value="{{ request.form.get('forfeit_text', '') }}" placeholder="Whoever misses buys chai" aria-describedby="forfeit-help"><small id="forfeit-help">Your friend must agree when joining. A missed day only creates a debt after a streak of {{ config.MIN_QUALIFYING_STREAK_DAYS }} complete days.</small></div>
+    <div class="field"><label for="goal">Your daily goal</label><input id="goal" name="goal" required maxlength="160" value="{{ request.form.get('goal', '') }}" placeholder="Practice SQL for 20 minutes" aria-describedby="goal-help"><small id="goal-help">Choose a small action you can repeat daily.</small><div class="goal-ideas" hidden>{% for idea in ["Read 10 pages", "Walk for 15 minutes", "Practice SQL for 20 minutes"] %}<button type="button" data-goal-idea>{{ idea }}</button>{% endfor %}</div></div>
+    <details class="fold"{{ ' open' if request.form.get('forfeit_text') }}><summary>Add an optional chai stake</summary><div class="field"><label for="forfeit_text">What will the person who misses owe?</label><input id="forfeit_text" name="forfeit_text" maxlength="80" value="{{ request.form.get('forfeit_text', '') }}" placeholder="Whoever misses buys chai" aria-describedby="forfeit-help"><small id="forfeit-help">Your friend must agree when joining. A missed day only creates a debt after a streak of {{ config.MIN_QUALIFYING_STREAK_DAYS }} complete days.</small></div></details>
     {% if request.args.get('ref') %}<input type="hidden" name="ref" value="{{ request.args.get('ref', '') }}">{% endif %}
     <div class="form-note">{{ icon('users') }}<span>Next, you'll get a private link to invite one friend. You can check in while they join.</span></div>
     <button class="button button-full" type="submit">Create goal & get invite {{ icon('arrow') }}</button>

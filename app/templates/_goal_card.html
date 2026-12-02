@@ -1,0 +1,65 @@
+<article class="goal-card state-{{ p.state }}">
+  <div class="card-top"><span class="goal-category">{{ icon('users') }} {% if p.status == 'pending' %}Solo for now{% elif p.status == 'ended' %}With {{ p.partner_name }}{% else %}Together with {{ p.partner_name }}{% endif %}</span><span class="state-badge {{ p.state }}">{{ p.state_label }}</span></div>
+  <h3>{{ p.goal }}</h3>
+  {% if p.status == 'active' and p.nudge_from and not p.my_checked %}
+    <p class="nudge-message">{{ icon('bell') }} <span><strong>{{ p.nudge_from }} nudged you.</strong>
+      {{ p.nudge_message or "Remember to check in on your shared goal today." }}</span></p>
+  {% endif %}
+  {% if p.save_note %}
+    <div class="stake-summary">
+      <p>{{ p.save_note }}</p>
+      {% if p.can_save_yesterday %}
+        <form class="card-actions" method="post" action="{{ url_for('saves.use_save', partnership_id=p.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="covered_date" value="{{ yesterday.isoformat() }}">
+          <button class="button button-secondary" type="submit">Save yesterday</button>
+          <span>{{ p.saves_remaining }} of 2 saves left for {{ yesterday.strftime('%B') }}</span>
+        </form>
+      {% endif %}
+    </div>
+  {% endif %}
+  <p class="state-hint">{{ p.state_hint }}</p>
+  {% if p.status != 'ended' %}
+  <div class="card-actions">
+    {% if not p.my_checked %}<form method="post" action="{{ url_for('partnerships.restart' if p.broken else 'partnerships.check_in', partnership_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button" type="submit">{{ icon('check') }} {{ 'Restart today' if p.broken else 'Check in today' }}</button></form>
+    {% else %}<div class="saved-check">{{ icon('check') }} You're done for today</div>{% endif %}
+    {% if p.status == 'active' and not p.partner_checked and not p.experiment_in_progress %}
+      {% if p.nudge_sent %}<span class="nudge-sent">{{ icon('bell') }} Nudge sent</span>
+      {% else %}<form method="post" action="{{ url_for('partnerships.nudge', partnership_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-secondary" type="submit">{{ icon('bell') }} Send a nudge</button></form>{% endif %}
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if p.status != 'pending' %}
+    <div class="streak-stats">
+      {% if p.status == 'active' %}<div class="current-streak">{{ icon('flame') }}<strong>{{ p.current_streak }}</strong><span>day shared streak</span></div>{% endif %}
+      <div class="best-streak"><strong>{{ p.best_streak }}</strong><span>best streak<br>for this goal</span></div>
+    </div>
+  {% endif %}
+  {% if p.status != 'ended' %}
+  <div class="member-checks">
+    <div class="member-row"><span class="avatar">{{ username[:1]|upper }}</span><span class="member-name">You</span><span class="check-label {{ 'is-done' if p.my_checked else '' }}">{{ icon('check') if p.my_checked else '' }}{{ 'Checked in' if p.my_checked else 'Not yet today' }}</span></div>
+    {% if p.status == 'active' %}<div class="member-row"><span class="avatar avatar-peach">{{ p.partner_name[:1]|upper }}</span><span class="member-name">{{ p.partner_name }}</span><span class="check-label {{ 'is-done' if p.partner_checked else '' }}">{{ icon('check') if p.partner_checked else '' }}{{ 'Checked in' if p.partner_checked else 'Not yet today' }}</span></div>{% endif %}
+  </div>
+  {% endif %}
+  {% if p.status == 'pending' %}<div class="invite-box"><p>{{ icon('link') }} Invite your partner</p><span>Share this private invite with one friend.</span>{{ copy_link('invite-' ~ p.id, invite_url(p.invite_token)) }}</div>{% endif %}
+  {% if p.status != 'pending' or p.forfeit_text %}<details class="fold goal-details"{{ ' open' if p.status == 'ended' }}><summary>Goal details{{ ' and history' if p.status != 'pending' }}</summary>
+  {% if p.forfeit_text %}<p class="stake-summary"><strong>{{ 'Proposed stake' if p.status == 'pending' else 'Agreed stake' }}:</strong> {{ p.forfeit_text }}</p>{% endif %}
+  {% for debt in p.debts %}<p class="debt-summary"><strong>{{ debt.debtor }} owes {{ debt.creditor }}</strong> {{ debt.total }} &times; {{ debt.forfeit_text }}</p>{% endfor %}
+  {% if p.status != 'pending' %}
+    <div class="goal-tools">
+      {% if p.forfeit_text or p.archived_at %}<a class="ledger-link" href="{{ url_for('stakes.ledger_history', partnership_id=p.id) }}">Chai ledger</a>{% endif %}
+      {% if not p.archived_at %}<a class="ledger-link" href="{{ url_for('recaps.history', partnership_id=p.id) }}">Recaps</a>{% endif %}
+      {% if p.season_id and today > p.season_ends_on %}<a class="ledger-link" href="{{ url_for('seasons.summary', partnership_id=p.id) }}">Season summary</a>{% endif %}
+    </div>
+  {% endif %}
+  {% if p.source == 'match' and p.status == 'active' and p.can_leave_match %}
+    <form class="match-exit" method="post" action="{{ url_for('matching.leave_match', partnership_id=p.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="text-button" type="submit">Leave this match</button>
+      <small>You can leave in the first 48 hours.</small>
+    </form>
+  {% endif %}
+
+  </details>{% endif %}
+</article>

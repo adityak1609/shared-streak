@@ -3,8 +3,8 @@
 {% block title %}Welcome back &middot; PairStreak{% endblock %}
 {% block content %}
 <div class="auth-layout">
-  <div class="auth-story"><p class="eyebrow">ONE SMALL STEP TODAY</p><h1>Good to have<br>you back.</h1><p>Your goals, your people, and your next check-in are waiting.</p><div class="story-pair"><span class="avatar">{{ icon('check') }}</span><span class="pair-line"></span><span class="avatar avatar-peach">{{ icon('check') }}</span></div><span class="quiet">Progress feels better when you share it.</span></div>
-  <section class="form-card"><p class="eyebrow">{{ 'CONTINUE TO YOUR INVITE' if next_path else 'WELCOME BACK' }}</p><h2>Log in</h2><p class="muted">Let's keep showing up.</p>
+  <div class="auth-photo" aria-hidden="true"></div>
+  <section class="form-card"><h1>Welcome back</h1><p class="muted">{{ 'Continue to your shared goal after signing in.' if next_path else "Log in to check in on your goals." }}</p>
   <form method="post" class="stack-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="next" value="{{ next_path }}">
     <div class="field"><label for="username">Username</label><input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="30" value="{{ request.form.get('username', '') }}" placeholder="Your username"></div>

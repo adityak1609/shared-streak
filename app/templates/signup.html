@@ -3,8 +3,8 @@
 {% block title %}Create an account &middot; PairStreak{% endblock %}
 {% block content %}
 <div class="auth-layout">
-  <div class="auth-story"><p class="eyebrow">YOUR NEXT SMALL BEGINNING</p><h1>A good habit.<br>A great teammate.</h1><p>Make a little promise to yourself, and keep it with someone who cares.</p><div class="story-pair"><span class="avatar">You</span><span class="pair-line"></span><span class="avatar avatar-peach">{{ icon('users') }}</span></div><span class="quiet">One shared streak, built one day at a time.</span></div>
-  <section class="form-card"><p class="eyebrow">{{ 'YOU HAVE A GOAL TO JOIN' if next_path else 'YOUR FIRST STEP' }}</p><h2>Create your account</h2><p class="muted">{{ 'Your invite will be waiting after signup.' if next_path else 'Just a username and a password.' }}</p>
+  <div class="auth-photo" aria-hidden="true"></div>
+  <section class="form-card"><h1>Create your account</h1><p class="muted">{{ 'Continue to your shared goal after signing in.' if next_path else "Choose a username your partner will recognize." }}</p>
   <form method="post" class="stack-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="next" value="{{ next_path }}">
     {% if recap_ref %}<input type="hidden" name="recap_ref" value="{{ recap_ref }}">{% endif %}

@@ -47,3 +47,29 @@ window.addEventListener("pageshow", () => {
     button.disabled = false;
   });
 });
+
+const demoButton = document.querySelector("[data-demo-check]");
+if (demoButton) {
+  demoButton.hidden = false;
+  demoButton.addEventListener("click", () => {
+    document.querySelector("[data-demo-days]").textContent = "7-day streak";
+    document.querySelector(".sample-today").textContent = "✓";
+    document.querySelector(".sample-card").classList.add("sample-complete");
+    document.querySelector("[data-demo-status]").textContent = "Both checked in. Day complete!";
+    demoButton.textContent = "Checked in";
+    demoButton.disabled = true;
+  });
+}
+
+const goalIdeas = document.querySelector(".goal-ideas");
+if (goalIdeas) {
+  goalIdeas.hidden = false;
+  const goalInput = document.getElementById("goal");
+  goalIdeas.addEventListener("click", (event) => {
+    const idea = event.target.closest("[data-goal-idea]");
+    if (idea) {
+      goalInput.value = idea.textContent;
+      goalInput.focus();
+    }
+  });
+}

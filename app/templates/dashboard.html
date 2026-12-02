@@ -1,92 +1,60 @@
 {% extends "base.html" %}
 {% from "macros.html" import icon, copy_link %}
-{% block title %}Your goals &middot; PairStreak{% endblock %}
+{% block title %}My goals · PairStreak{% endblock %}
 {% block content %}
+{% set remaining = goal_count - checked_count %}
 <section class="dashboard-heading">
-  <div><p class="eyebrow">YOUR DAILY CHECK-IN</p><h1>A little progress,<br class="mobile-break"> together.</h1><p class="muted">Hi, {{ username }}. Make room for what matters today.</p></div>
-  <a class="button" href="{{ url_for('partnerships.new_goal') }}">{{ icon('plus') }} New goal</a>
+  <div><p class="eyebrow">{{ today.strftime('%A') }} · {{ today.day }} {{ today.strftime('%B') }} · IST</p>
+    <h1>Your daily check-in</h1>
+    <p class="muted">Hi, {{ username }}. {% if not goal_count %}What would you like to make time for?{% elif not remaining %}You've checked in on every goal today.{% else %}You have {{ remaining }} {{ 'check-in' if remaining == 1 else 'check-ins' }} left today.{% endif %}</p>
+  </div>
+  {% if goal_count %}<a class="button button-secondary" href="{{ url_for('partnerships.new_goal') }}">{{ icon('plus') }} New goal</a>{% endif %}
 </section>
 {% if season %}
-  <aside class="season-banner" aria-label="Current season">
-    <div><span class="eyebrow">SEASON IN PROGRESS</span><strong>{{ season.name }}</strong></div>
-    <span>Day {{ season.day_number }} of 30</span>
-  </aside>
+  <aside class="season-banner" aria-label="Current season"><div><span class="eyebrow">Current season</span><strong>{{ season.name }}</strong></div><span>Day {{ season.day_number }} of 30</span></aside>
 {% endif %}
-<section class="daily-overview" aria-label="Today's progress">
-  <div class="daily-main"><div class="overview-top"><span>{{ icon('calendar') }} {{ today.strftime('%A') }}, {{ today.day }} {{ today.strftime('%B') }}</span><span class="timezone-label">INDIA TIME</span></div>
-    <div class="daily-count"><strong>{{ checked_count }}<span> / {{ goal_count }}</span></strong><p>{{ 'All your check-ins are in. Nicely done.' if goal_count and checked_count == goal_count else 'Your check-ins today' }}</p></div>
+{% if partnerships %}
+<section class="activity-panel" aria-label="Your activity">
+  <div class="progress-today"><p class="eyebrow">Today's check-ins</p>
+    <strong>{{ checked_count }} <small>/ {{ goal_count }}</small></strong>
     <progress value="{{ checked_count }}" max="{{ goal_count or 1 }}" aria-label="Your check-ins today"></progress>
+    <p class="shared-total">{{ shared_count }} {{ 'goal completed together' if shared_count == 1 else 'goals completed together' }} today</p>
   </div>
-  <div class="overview-stat">{{ icon('users') }}<strong>{{ shared_count }}</strong><span>shared days completed today</span></div>
-  <div class="overview-stat">{{ icon('flame') }}<strong>{{ goal_count }}</strong><span>{{ 'goal' if goal_count == 1 else 'goals' }} to keep showing up for</span></div>
+  <div class="activity-week"><h2>Your last 7 days</h2><p>Days you checked in on any goal</p>
+    <ul>{% for day, did_check in activity_week %}
+      <li class="{{ 'marked' if did_check }} {{ 'today' if loop.last }}"><span aria-hidden="true">{{ day.strftime('%a') }}</span><i aria-hidden="true">{{ icon('check') if did_check else '·' }}</i><span class="sr-only">{{ day.strftime('%A') }}, {{ day.day }} {{ day.strftime('%B') }}{{ ', today' if loop.last }}. {{ 'Checked in' if did_check else 'No check-in' }}.</span></li>
+    {% endfor %}</ul>
+  </div>
 </section>
-<div class="section-heading"><h2>Your goals <span>{{ goal_count }}</span></h2><p>Small steps count.</p></div>
-{% if not partnerships %}
-<section class="empty-state"><span class="empty-icon">{{ icon('users') }}</span><h2>Start a shared goal</h2><p>Invite a friend or join the matching pool.</p><div class="empty-actions"><a class="button" href="{{ url_for('partnerships.new_goal') }}">{{ icon('plus') }} Create a goal</a><a class="button button-secondary" href="{{ url_for('matching.settings') }}">Find a partner</a></div></section>
 {% endif %}
-<div class="goals-grid">
-{% for p in partnerships %}
-<article class="goal-card state-{{ p.state }}">
-  <div class="card-top"><span class="goal-category">{{ icon('users') }} {% if p.status == 'pending' %}Solo for now{% elif p.status == 'ended' %}With {{ p.partner_name }}{% else %}Together with {{ p.partner_name }}{% endif %}</span><span class="state-badge {{ p.state }}">{{ p.state_label }}</span></div>
-  <h2>{{ p.goal }}</h2>
-  {% if p.status != 'pending' %}
-    <div class="streak-stats">
-      {% if p.status == 'active' %}<div class="current-streak">{{ icon('flame') }}<strong>{{ p.current_streak }}</strong><span>day shared streak</span></div>{% endif %}
-      <div class="best-streak"><strong>{{ p.best_streak }}</strong><span>best streak<br>for this goal</span></div>
-    </div>
-  {% endif %}
-  {% if p.status != 'ended' %}
-  <div class="member-checks">
-    <div class="member-row"><span class="avatar">{{ username[:1]|upper }}</span><span class="member-name">You</span><span class="check-label {{ 'is-done' if p.my_checked else '' }}">{{ icon('check') if p.my_checked else '' }}{{ 'Checked in' if p.my_checked else 'Not yet today' }}</span></div>
-    {% if p.partner_name %}<div class="member-row"><span class="avatar avatar-peach">{{ p.partner_name[:1]|upper }}</span><span class="member-name">{{ p.partner_name }}</span><span class="check-label {{ 'is-done' if p.partner_checked else '' }}">{{ icon('check') if p.partner_checked else '' }}{{ 'Checked in' if p.partner_checked else 'Not yet today' }}</span></div>{% endif %}
+{% if not goal_count %}
+<section class="start-panel">
+  <h2>{{ 'Start another goal' if partnerships else 'Start your first goal' }}</h2>
+  <div class="start-options">
+    <a href="{{ url_for('partnerships.new_goal') }}">{{ icon('plus') }}<span><strong>Invite a friend</strong><small>Create a goal and get a private invite link.</small></span>{{ icon('arrow') }}</a>
+    <a href="{{ url_for('matching.settings') }}">{{ icon('users') }}<span><strong>Find a partner</strong><small>Join Match Me with a goal and check-in time.</small></span>{{ icon('arrow') }}</a>
   </div>
-  {% endif %}
-  {% if p.status == 'pending' %}<div class="invite-box"><p>{{ icon('link') }} Better with your person.</p><span>Share this private invite with one friend.</span>{{ copy_link('invite-' ~ p.id, invite_url(p.invite_token)) }}</div>{% endif %}
-  {% if p.status == 'active' and p.nudge_from and not p.my_checked %}
-    <p class="nudge-message">{{ icon('bell') }} <span><strong>{{ p.nudge_from }} nudged you.</strong>
-      {{ p.nudge_message or "Remember to check in on your shared goal today." }}</span></p>
-  {% endif %}
-  {% if p.forfeit_text %}<p class="stake-summary"><strong>{{ 'Proposed stake' if p.status == 'pending' else 'Agreed stake' }}:</strong> {{ p.forfeit_text }}</p>{% endif %}
-  {% for debt in p.debts %}<p class="debt-summary"><strong>{{ debt.debtor }} owes {{ debt.creditor }}</strong> {{ debt.total }} &times; {{ debt.forfeit_text }}</p>{% endfor %}
-  {% if p.status != 'pending' %}
-    <div class="goal-tools">
-      {% if p.forfeit_text or p.archived_at %}<a class="ledger-link" href="{{ url_for('stakes.ledger_history', partnership_id=p.id) }}">Chai ledger</a>{% endif %}
-      {% if not p.archived_at %}<a class="ledger-link" href="{{ url_for('recaps.history', partnership_id=p.id) }}">Recaps</a>{% endif %}
-      {% if p.season_id and today > p.season_ends_on %}<a class="ledger-link" href="{{ url_for('seasons.summary', partnership_id=p.id) }}">Season summary</a>{% endif %}
-    </div>
-  {% endif %}
-  {% if p.source == 'match' and p.status == 'active' and p.can_leave_match %}
-    <form class="match-exit" method="post" action="{{ url_for('matching.leave_match', partnership_id=p.id) }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button class="text-button" type="submit">Leave this match</button>
-      <small>You can leave in the first 48 hours.</small>
-    </form>
-  {% endif %}
-  <p class="state-hint">{{ p.state_hint }}</p>
-  {% if p.save_note %}
-    <div class="stake-summary">
-      <p>{{ p.save_note }}</p>
-      {% if p.can_save_yesterday %}
-        <form class="card-actions" method="post" action="{{ url_for('saves.use_save', partnership_id=p.id) }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <input type="hidden" name="covered_date" value="{{ yesterday.isoformat() }}">
-          <button class="button button-secondary" type="submit">Save yesterday</button>
-          <span>{{ p.saves_remaining }} of 2 saves left for {{ yesterday.strftime('%B') }}</span>
-        </form>
-      {% endif %}
-    </div>
-  {% endif %}
-  {% if p.status != 'ended' %}
-  <div class="card-actions">
-    {% if not p.my_checked %}<form method="post" action="{{ url_for('partnerships.restart' if p.broken else 'partnerships.check_in', partnership_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button" type="submit">{{ icon('check') }} {{ 'Restart today' if p.broken else 'Check in today' }}</button></form>
-    {% else %}<div class="saved-check">{{ icon('check') }} You're done for today</div>{% endif %}
-    {% if p.status == 'active' and not p.partner_checked and not p.experiment_in_progress %}
-      {% if p.nudge_sent %}<span class="nudge-sent">{{ icon('bell') }} Nudge sent</span>
-      {% else %}<form method="post" action="{{ url_for('partnerships.nudge', partnership_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-secondary" type="submit">{{ icon('bell') }} Send a nudge</button></form>{% endif %}
-    {% endif %}
+</section>
+{% endif %}
+{% if partnerships %}
+{% set ended_count = partnerships|length - goal_count %}
+{% set view = request.args.get('view', 'all') %}
+{% if view not in ['all','todo','ended'] %}{% set view = 'all' %}{% endif %}
+<section id="goals">
+  <div class="goal-list-heading"><h2>Your goals</h2>
+    <nav class="goal-filters" aria-label="Filter goals">
+      {% for key, label, count in [('all','All',partnerships|length),('todo','To check in',remaining),('ended','Ended',ended_count)] if key != 'ended' or ended_count %}
+        <a href="{{ url_for('dashboard', view=key, _anchor='goals') }}"{% if view == key %} aria-current="true"{% endif %}>{{ label }} <span>{{ count }}</span></a>
+      {% endfor %}
+    </nav>
   </div>
-  {% endif %}
-</article>
-{% endfor %}
-</div>
+  <div class="goals-grid">
+    {% for p in partnerships if view == 'all' or (view == 'ended' and p.status == 'ended') or (view == 'todo' and p.status != 'ended' and not p.my_checked) %}
+      {% include "_goal_card.html" %}
+    {% else %}
+      <p class="filter-empty">{{ 'All caught up for today.' if view == 'todo' else 'No ended goals.' }} <a href="{{ url_for('dashboard', _anchor='goals') }}">View all goals</a></p>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
 {% endblock %}

@@ -1,31 +1,34 @@
 {% extends "base.html" %}
 {% from "macros.html" import icon %}
+{% block title %}PairStreak · Shared daily habits{% endblock %}
 {% block content %}
-<section class="hero">
-  <div class="hero-copy">
-    <p class="eyebrow"><span class="tiny-dot"></span> BUILT FOR SHOWING UP TOGETHER</p>
-    <h1>Small habits.<br>Stronger <em>together.</em></h1>
-    <p class="hero-description">Pick a daily goal and build a streak together. Invite a friend or find a partner through Match Me.</p>
-    <div class="actions"><a class="button button-large" href="{{ url_for('auth.signup') }}">Start a shared goal {{ icon('arrow') }}</a></div>
-    <p class="quiet">One daily check-in. A friend in your corner.</p>
-    <div class="hero-principles"><span>{{ icon('check') }} Free to start</span><span>{{ icon('check') }} No app download</span></div>
+<section class="landing" aria-labelledby="landing-title">
+  <div class="landing-copy">
+    <h1 id="landing-title">Small habits.<br><em>Shared streaks.</em></h1>
+    <p>Pick one thing to do each day with a friend. When you both check in, your shared streak grows.</p>
+    <a class="button button-large" href="{{ url_for('auth.signup') }}">Start a shared goal {{ icon('arrow') }}</a>
+    <a class="landing-secondary" href="#how-it-works">How it works <span aria-hidden="true">↓</span></a>
   </div>
-  <div class="hero-demo" aria-label="Example shared goal">
-    <div class="demo-note">A glimpse of your shared streak <span>&searr;</span></div>
-    <div class="demo-card">
-      <div class="card-top"><span class="eyebrow">YOUR DAILY RITUAL</span><span class="state-badge complete">{{ icon('check') }} Day complete</span></div>
-      <h2>Read 10 pages</h2><p class="muted">A little more curious, every day.</p>
-      <div class="demo-streak">{{ icon('flame') }}<strong>12</strong><span>days<br>together</span></div>
-      <div class="week-strip" aria-hidden="true">{% for day in ['M','T','W','T','F','S','S'] %}<div><span>{{ day }}</span><i>{{ icon('check') }}</i></div>{% endfor %}</div>
-      <div class="demo-people"><span class="avatar">Y</span><span>You checked in</span>{{ icon('check') }}</div>
-      <div class="demo-people"><span class="avatar avatar-peach">A</span><span>A friend checked in</span>{{ icon('check') }}</div>
-      <div class="demo-finish">Two check-ins. One shared win.</div>
-    </div><span class="demo-caption">Example goal and streak</span>
+  <div class="ritual-preview">
+    <img class="ritual-photo" src="{{ url_for('static', filename='reading-ritual.webp') }}" alt="" width="1040" height="1300" fetchpriority="high">
+    <section class="sample-card" aria-labelledby="sample-title">
+      <div class="card-top"><span class="eyebrow">Example goal</span><span class="sample-streak">{{ icon('flame') }} <span data-demo-days>6-day streak</span></span></div>
+      <h2 id="sample-title">Read 10 pages</h2>
+      <div class="sample-week" aria-hidden="true">
+        {% for day in ['M', 'T', 'W', 'T', 'F', 'S', 'S'] %}
+          <span><small>{{ day }}</small><i class="{{ 'sample-today' if loop.last }}">{{ icon('check') if not loop.last else '·' }}</i></span>
+        {% endfor %}
+      </div>
+      <div class="demo-interaction"><p data-demo-status role="status">Your friend checked in.</p><button class="demo-button" data-demo-check type="button" hidden>Try check-in {{ icon('check') }}</button></div>
+    </section>
   </div>
 </section>
-<section class="how-it-works" aria-label="How it works">
-  <div><span class="step-number">01</span><h2>Make it small</h2><p>Choose something you can repeat, even on a busy day.</p></div>
-  <div><span class="step-number">02</span><h2>Find a partner</h2><p>Share your invite link or opt in to Match Me.</p></div>
-  <div><span class="step-number">03</span><h2>Keep showing up</h2><p>Check in each day, cover a missed day with a save, and share recaps when both of you agree.</p></div>
+<section class="guide" id="how-it-works" aria-labelledby="guide-title">
+  <h2 id="guide-title">How it works</h2>
+  <div class="guide-grid">
+    <div>{{ icon('calendar') }}<h3>Pick a daily goal</h3><p>Make it specific enough to tick off, even on a busy day.</p></div>
+    <div>{{ icon('users') }}<h3>Pair up</h3><p>Invite someone you know or use Match Me to find a partner.</p></div>
+    <div>{{ icon('flame') }}<h3>Check in together</h3><p>Both check-ins complete the day. A partner save can cover an eligible miss.</p></div>
+  </div>
 </section>
 {% endblock %}

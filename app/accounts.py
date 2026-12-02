@@ -109,10 +109,10 @@ def delete():
         deleted = len(password) <= 128 and erase_account(get_db(), session["user_id"], password)
     except (DeadlockDetected, ForeignKeyViolation):
         flash("Another request changed your account. Try deleting it again.", "error")
-        return redirect(url_for("accounts.settings"))
+        return redirect(url_for("accounts.settings", section="delete"))
     if not deleted:
         flash("That password didn't match.", "error")
-        return redirect(url_for("accounts.settings"))
+        return redirect(url_for("accounts.settings", section="delete"))
     session.clear()
     flash("Your account was deleted and Telegram was disconnected.", "success")
     return redirect(url_for("index"))
